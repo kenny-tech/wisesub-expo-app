@@ -3,6 +3,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import React, { useEffect, useState } from 'react';
 import { RootStackParamList } from './types';
 
+import AccountVerification from '../screens/AccountVerification';
 import ForgotPassword from '../screens/auth/ForgotPassword';
 import ResetPassword from '../screens/auth/ResetPassword';
 import Signin from '../screens/auth/Signin';
@@ -92,6 +93,11 @@ export default function RootNavigator() {
       <Stack.Screen name="ChangePin" component={ChangePin} />
       <Stack.Screen name="Education" component={Education} />
       <Stack.Screen name="WAECPurchase" component={WAECPurchase} />
+      <Stack.Screen
+        name="AccountVerification"
+        component={AccountVerification}
+        options={{ headerShown: false }}
+      />
       <Stack.Screen name="Tabs" component={TabNavigator} />
     </Stack.Navigator>
   );

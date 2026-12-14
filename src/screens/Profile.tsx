@@ -142,6 +142,23 @@ export default function Profile({ navigation }: { navigation: any }) {
               title="Refer & Earn"
               onPress={() => navigation.navigate('Referral')}
             /> */}
+            <ProfileItem
+              icon={<Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />}
+              title="Account Verification"
+              onPress={() => navigation.navigate('AccountVerification')}
+              rightElement={
+                (user as any)?.verification_level >= 3 ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+                    <Text style={{ color: colors.success, fontSize: 12, fontFamily: 'Poppins-Medium' }}>Verified</Text>
+                  </View>
+                ) : (
+                  <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+                    <Text style={{ color: '#fff', fontSize: 10, fontFamily: 'Poppins-Bold' }}>VERIFY</Text>
+                  </View>
+                )
+              }
+            />
           </View>
         </View>
 

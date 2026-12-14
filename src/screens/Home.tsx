@@ -74,6 +74,7 @@ export default function Home({ navigation }: { navigation: any }) {
   const [showFundModal, setShowFundModal] = useState<boolean>(false);
   const [deviceId, setDeviceId] = useState<string>('');
   const [pushToken, setPushToken] = useState<string | null>(null);
+  const [permanentAccounts, setPermanentAccounts] = useState<any[]>([]);
 
   const { stats, fetchNotifications, markAllAsRead } = useNotifications();
   const { user } = useProfile();
@@ -217,6 +218,7 @@ export default function Home({ navigation }: { navigation: any }) {
   useFocusEffect(
     useCallback(() => {
       fetchAllData();
+      walletService.getStaticAccounts().then(setPermanentAccounts).catch(() => { });
     }, [])
   );
 
@@ -456,6 +458,36 @@ export default function Home({ navigation }: { navigation: any }) {
                 )}
               </View>
             </View>
+            {permanentAccounts.length > 0 && (
+              <View style={[styles.walletContainer, { marginTop: 8 }]}>
+                <View style={[styles.permanentCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Ionicons name="business-outline" size={18} color={colors.primary} />
+                      <Text style={{ fontSize: 15, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary }}>
+                        Permanent Account{permanentAccounts.length > 1 ? 's' : ''}
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={() => navigation.navigate('FundAmount', { method: 'bank' })}>
+                      <Text style={{ color: colors.primary, fontSize: 12, fontFamily: 'Poppins-Medium' }}>Fund →</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {permanentAccounts.map((a, i) => (
+                    <View key={i} style={[styles.permanentRow, { backgroundColor: colors.backgroundSecondary }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 10, color: colors.textMuted }}>{a.bank_name}</Text>
+                        <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>
+                          {a.account_number}
+                        </Text>
+                      </View>
+                      <TouchableOpacity onPress={() => Clipboard.setStringAsync(a.account_number)}>
+                        <Ionicons name="copy-outline" size={20} color={colors.primary} />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
 
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Services</Text>
@@ -748,6 +780,8 @@ const makeStyles = (colors: any) => StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Poppins-SemiBold',
   },
+  permanentCard: { borderRadius: 16, padding: 16, borderWidth: 1 },
+  permanentRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 10, marginTop: 8 },
 });
 
 const makeModalStyles = (colors: any) => StyleSheet.create({

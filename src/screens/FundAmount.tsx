@@ -1,607 +1,330 @@
 import { Ionicons } from '@expo/vector-icons';
-import { RouteProp, useRoute } from '@react-navigation/native';
-import React, { useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
+import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  ActivityIndicator, ScrollView, StyleSheet, Text, TextInput,
+  TouchableOpacity, View,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
-import { useProfile } from '../redux/hooks/useProfile';
-import { FLUTTERWAVE_PUBLIC_KEY } from '../services/api';
+import { formatAmount } from '../helper/util';
 import { walletService } from '../services/walletService';
 import { useTheme } from '../theme/ThemeContext';
-import { showError, showSuccess } from '../utils/toast';
+import { showError } from '../utils/toast';
 
-type FundAmountRouteProps = {
-  FundAmount: {
-    method: 'bank' | 'card';
-  };
-};
-
-// ─── Flutterwave HTML Generator ───────────────────────────────────────────────
-function generateFlutterwaveHtml(
-  amountNum: number,
-  txRef: string,
-  userEmail: string,
-  userPhone: string,
-  userName: string
-): string {
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Payment</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #F8FAFC;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-    }
-    .loader-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-    .spinner {
-      width: 48px;
-      height: 48px;
-      border: 4px solid #E2E8F0;
-      border-top-color: #1F54DD;
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .loader-text {
-      color: #64748B;
-      font-size: 15px;
-      font-weight: 500;
-    }
-  </style>
-</head>
-<body>
-  <div class="loader-wrap">
-    <div class="spinner"></div>
-    <p class="loader-text">Connecting to payment gateway...</p>
-  </div>
-  <script src="https://checkout.flutterwave.com/v3.js"></script>
-  <script>
-    window.onload = function () {
-      FlutterwaveCheckout({
-        public_key: "${FLUTTERWAVE_PUBLIC_KEY}",
-        tx_ref: "${txRef}",
-        amount: ${amountNum},
-        currency: "NGN",
-        payment_options: "card,mobilemoney,ussd",
-        customer: {
-          email: "${userEmail}",
-          phone_number: "${userPhone}",
-          name: "${userName}",
-        },
-        customizations: {
-          title: "Wallet Funding",
-          description: "Fund wallet: ₦${amountNum.toLocaleString()}",
-          logo: "https://app.wisesub.com.ng/images/favicon.png",
-        },
-        callback: function (response) {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'payment_response',
-            data: response,
-          }));
-        },
-        onclose: function () {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'payment_closed',
-          }));
-        },
-      });
-    };
-  </script>
-</body>
-</html>
-  `;
-}
-
-// ─── Card Payment Modal (theme‑aware) ───────────────────────────────────────
-function CardPaymentModal({
-  visible,
-  onClose,
-  amount,
-  userEmail,
-  userName,
-  userPhone,
-  onPaymentSuccess,
-  onPaymentCancelled,
-  colors,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  amount: string;
-  userEmail: string;
-  userName: string;
-  userPhone: string;
-  onPaymentSuccess: () => void;
-  onPaymentCancelled: () => void;
-  colors: any;
-}) {
-  const styles = makeModalStyles(colors);
-  const amountNum = parseFloat(amount) || 0;
-  const fee = amountNum * 0.02;
-  const total = (amountNum + fee).toFixed(2);
-  const txRef = useRef(`ws_m_${Date.now()}`).current;
-
-  const [step, setStep] = useState<'confirm' | 'pay'>('confirm');
-  const [webViewLoading, setWebViewLoading] = useState(true);
-  const [verifying, setVerifying] = useState(false);
-
-  const resetAndClose = () => {
-    setStep('confirm');
-    setWebViewLoading(true);
-    onClose();
-  };
-
-  const handleMessage = async (event: any) => {
-    const message = JSON.parse(event.nativeEvent.data);
-
-    if (message.type === 'payment_response') {
-      const res = message.data;
-      if (res.status === 'successful') {
-        setVerifying(true);
-        try {
-          const paymentResponse = await walletService.createCardPayment({
-            amount: amountNum,
-            tx_ref: res.tx_ref,
-            status: res.status,
-            transaction_id: res.transaction_id.toString(),
-          });
-          if (paymentResponse.success) {
-            showSuccess('Success', 'Payment successful!');
-            onPaymentSuccess();
-          } else {
-            showError('Error', paymentResponse.message || 'Payment verification failed');
-            onPaymentSuccess();
-          }
-        } catch (err: any) {
-          showError('Error', err.message || 'Payment verification failed');
-          resetAndClose();
-        } finally {
-          setVerifying(false);
-        }
-      }
-    }
-
-    if (message.type === 'payment_closed') {
-      resetAndClose();
-      onPaymentCancelled();
-    }
-  };
-
-  return (
-    <Modal animationType="slide" transparent visible={visible} onRequestClose={resetAndClose}>
-      {/* ── CONFIRM STEP ── */}
-      {step === 'confirm' && (
-        <View style={styles.overlay}>
-          <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={resetAndClose} />
-          <View style={[styles.sheet, { backgroundColor: colors.card }]}>
-            <View style={[styles.handle, { backgroundColor: colors.divider }]} />
-
-            <View style={styles.header}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>Confirm Payment</Text>
-              <TouchableOpacity onPress={resetAndClose} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Review your payment details below</Text>
-
-            <View style={[styles.detailsCard, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
-              {/* Amount */}
-              <View style={styles.detailRow}>
-                <View style={[styles.detailIconBox, { backgroundColor: '#EEF2FF' }]}>
-                  <Ionicons name="wallet-outline" size={18} color={colors.primary} />
-                </View>
-                <View style={styles.detailTexts}>
-                  <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Amount to fund</Text>
-                  <Text style={[styles.detailValue, { color: colors.textPrimary }]}>₦{amountNum.toLocaleString()}</Text>
-                </View>
-              </View>
-
-              <View style={[styles.separator, { backgroundColor: colors.divider }]} />
-
-              {/* Fee */}
-              <View style={styles.detailRow}>
-                <View style={[styles.detailIconBox, { backgroundColor: '#FFF7ED' }]}>
-                  <Ionicons name="receipt-outline" size={18} color="#F59E0B" />
-                </View>
-                <View style={styles.detailTexts}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>Processing fee (2%)</Text>
-                    <Text style={[styles.feeNote, { color: '#F59E0B' }]}>Charged by payment provider</Text>
-                  </View>
-                  <Text style={[styles.detailValue, { color: colors.textPrimary }]}>₦{fee.toFixed(2)}</Text>
-                </View>
-              </View>
-
-              <View style={[styles.separator, { backgroundColor: colors.divider }]} />
-
-              {/* Total */}
-              <View style={[styles.totalBox, { backgroundColor: colors.primaryLight }]}>
-                <Text style={[styles.totalLabel, { color: colors.textPrimary }]}>Estimated Total</Text>
-                <Text style={[styles.totalValue, { color: colors.primary }]}>
-                  ₦{parseFloat(total).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.noteRow}>
-              <Ionicons name="information-circle-outline" size={15} color={colors.textMuted} />
-              <Text style={[styles.noteText, { color: colors.textMuted }]}>
-                The exact amount charged may vary slightly based on Flutterwave's fees.
-              </Text>
-            </View>
-
-            <TouchableOpacity style={[styles.payButton, { backgroundColor: colors.primary }]} onPress={() => setStep('pay')}>
-              <Ionicons name="lock-closed" size={16} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.payButtonText}>
-                Pay Now · ₦{parseFloat(total).toLocaleString('en-NG', { minimumFractionDigits: 2 })}
-              </Text>
-            </TouchableOpacity>
-
-            <View style={styles.secureBadge}>
-              <Ionicons name="shield-checkmark" size={14} color="#10B981" />
-              <Text style={[styles.secureText, { color: '#10B981' }]}>Secured by Flutterwave</Text>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* ── PAY STEP (full screen WebView) ── */}
-      {step === 'pay' && (
-        <View style={styles.webViewFullScreen}>
-          <View style={[styles.webViewHeader, { backgroundColor: colors.background, borderBottomColor: colors.separator }]}>
-            <TouchableOpacity
-              onPress={() => {
-                setStep('confirm');
-                setWebViewLoading(true);
-              }}
-              style={[styles.webViewBackButton, { backgroundColor: colors.backgroundSecondary }]}
-            >
-              <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-            </TouchableOpacity>
-            <Text style={[styles.webViewTitle, { color: colors.textPrimary }]}>Card Payment</Text>
-            <View style={{ width: 36 }} />
-          </View>
-
-          <WebView
-            source={{
-              html: generateFlutterwaveHtml(amountNum, txRef, userEmail, userPhone, userName),
-            }}
-            onMessage={handleMessage}
-            onLoadEnd={() => setWebViewLoading(false)}
-            javaScriptEnabled
-            domStorageEnabled
-            style={{ flex: 1 }}
-          />
-
-          {(webViewLoading || verifying) && (
-            <View style={[styles.webViewLoader, { backgroundColor: colors.background }]}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[styles.webViewLoaderText, { color: colors.textSecondary }]}>
-                {verifying ? 'Verifying payment...' : 'Connecting to payment gateway...'}
-              </Text>
-            </View>
-          )}
-        </View>
-      )}
-    </Modal>
-  );
-}
-
-// ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function FundAmount({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
-  const styles = makeScreenStyles(colors);
-  const { user } = useProfile();
-  const route = useRoute<RouteProp<FundAmountRouteProps, 'FundAmount'>>();
-  const { method } = route.params;
+  const styles = makeStyles(colors);
 
-  const [amount, setAmount] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string>('');
-  const [showCardModal, setShowCardModal] = useState<boolean>(false);
+  const [staticAccounts, setStaticAccounts] = useState<any[]>([]);
+  const [dynamicAccounts, setDynamicAccounts] = useState<any[]>([]);
+  const [amount, setAmount] = useState('');
+  const [loadingStatic, setLoadingStatic] = useState(true);
+  const [loadingDynamic, setLoadingDynamic] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [showDynamic, setShowDynamic] = useState(false);
+  const [limitIssue, setLimitIssue] = useState<any | null>(null);
+  const [remaining, setRemaining] = useState<any>(null);
 
-  const quickAmounts = ['500', '1000', '2000', '5000', '10000', '20000'];
-
-  const handleAmountSelect = (selectedAmount: string) => {
-    setAmount(selectedAmount);
-    setError('');
+  const loadStatic = async () => {
+    setLoadingStatic(true);
+    try {
+      const accounts = await walletService.getStaticAccounts();
+      setStaticAccounts(accounts);
+    } catch (e) { console.error(e); }
+    finally { setLoadingStatic(false); }
   };
 
-  const validateAmount = () => {
-    if (!amount.trim()) {
-      setError('Please enter an amount');
-      return false;
-    }
-    const amountNum = parseFloat(amount);
-    if (isNaN(amountNum) || amountNum <= 0) {
-      setError('Please enter a valid amount');
-      return false;
-    }
-    if (amountNum < 100) {
-      setError('Minimum amount is ₦100');
-      return false;
-    }
-    if (amountNum > 1000000) {
-      setError('Maximum amount is ₦1,000,000');
-      return false;
-    }
-    return true;
+  useFocusEffect(useCallback(() => { loadStatic(); }, []));
+
+  const generatePermanent = async () => {
+    setGenerating(true);
+    try {
+      const accounts = await walletService.generateStaticAccounts();
+      setStaticAccounts(accounts);
+    } catch (e: any) {
+      showError('Error', e?.response?.data?.message || 'Could not generate account.');
+    } finally { setGenerating(false); }
   };
 
-  const handleBankTransfer = async () => {
-    if (!user?.email) {
-      showError('Error', 'User email not found. Please login again.');
+  const submitAmount = async () => {
+    setLimitIssue(null);
+    setShowDynamic(false);
+    setDynamicAccounts([]);
+    setRemaining(null);
+
+    const num = Number(amount);
+    if (!num || num < 100) {
+      showError('Error', 'Minimum funding amount is ₦100.');
       return;
     }
-    setLoading(true);
-    try {
-      const response = await walletService.generateBankTransfer({
-        email: user.email,
-        amount: parseFloat(amount),
-      });
-      if (response?.status === 'success') {
-        navigation.navigate('BankTransferDetails', {
-          transferDetails: response.data,
-          amount: amount,
-        });
-      } else {
-        showError('Error', response?.message || 'Failed to generate transfer details');
-      }
-    } catch (error: any) {
-      showError('Error', error.message || 'Failed to process bank transfer');
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const handleSubmit = async () => {
-    if (!validateAmount()) return;
-    if (method === 'bank') {
-      await handleBankTransfer();
-    } else {
-      if (!user?.email) {
-        showError('Error', 'User email not found. Please login again.');
+    setLoadingDynamic(true);
+
+    try {
+      const check = await walletService.checkFundingAmount(num);
+      if (!check.allowed) {
+        setLimitIssue(check);
+        setLoadingDynamic(false);
         return;
       }
-      setShowCardModal(true);
+    } catch (e: any) {
+      showError('Error', e?.response?.data?.message || 'Could not verify funding limit.');
+      setLoadingDynamic(false);
+      return;
     }
-  };
 
-  const getMethodDetails = () => {
-    return method === 'bank'
-      ? {
-        title: 'Bank Transfer',
-        icon: 'business',
-        color: colors.primary,
-        description: 'Transfer directly from your bank account',
-        instructions: 'You will be provided with bank details to complete the transfer',
+    try {
+      const result = await walletService.generateDynamicAccounts(num);
+      setDynamicAccounts(result.accounts);
+      setRemaining(result.remaining || null);
+      setShowDynamic(true);
+    } catch (e: any) {
+      if (e?.response?.status === 422) {
+        setLimitIssue({
+          allowed: false,
+          reason: e?.response?.data?.message || 'Limit exceeded.',
+          max_allowed_now: e?.response?.data?.data?.max_allowed_now ?? 0,
+          usage: e?.response?.data?.data?.usage ?? {},
+        });
+      } else {
+        showError('Error', e?.response?.data?.message || 'Could not create accounts.');
       }
-      : {
-        title: 'Card Payment',
-        icon: 'card',
-        color: '#16A34A',
-        description: 'Pay instantly with your debit/credit card',
-        instructions: 'Review your details, then confirm payment in the next step',
-      };
+    } finally { setLoadingDynamic(false); }
   };
 
-  const methodDetails = getMethodDetails();
+  const copy = async (val: string) => {
+    await Clipboard.setStringAsync(val);
+    setCopied(val);
+    setTimeout(() => setCopied(null), 2000);
+  };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.background }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Top Up</Text>
-        <View style={styles.placeholder} />
+        <Text style={styles.title}>Fund Wallet</Text>
+        <View style={{ width: 22 }} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Method Info */}
-        <View style={[styles.methodCard, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
-          <View style={[styles.methodIcon, { backgroundColor: `${methodDetails.color}20` }]}>
-            <Ionicons name={methodDetails.icon as any} size={32} color={methodDetails.color} />
-          </View>
-          <Text style={[styles.methodTitle, { color: colors.textPrimary }]}>{methodDetails.title}</Text>
-          <Text style={[styles.methodDescription, { color: colors.textSecondary }]}>{methodDetails.description}</Text>
-        </View>
-
-        {/* Amount Input */}
-        <View style={styles.amountSection}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Enter Amount</Text>
-          <View style={[styles.amountInputContainer, { borderColor: colors.primary }]}>
-            <Text style={[styles.currencySymbol, { color: colors.textPrimary }]}>₦</Text>
-            <TextInput
-              style={[styles.amountInput, { color: colors.textPrimary }]}
-              placeholder="0.00"
-              value={amount}
-              onChangeText={(text) => {
-                setAmount(text);
-                setError('');
-              }}
-              keyboardType="numeric"
-              placeholderTextColor={colors.textMuted}
-            />
-          </View>
-          {error ? <Text style={[styles.errorText, { color: colors.error }]}>{error}</Text> : null}
-
-          {/* Quick Amounts */}
-          <View style={styles.quickAmounts}>
-            <Text style={[styles.quickAmountsLabel, { color: colors.textSecondary }]}>Quick Select</Text>
-            <View style={styles.quickAmountsGrid}>
-              {quickAmounts.map((quickAmount) => (
-                <TouchableOpacity
-                  key={quickAmount}
-                  style={[
-                    styles.quickAmountButton,
-                    { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider },
-                    amount === quickAmount && { backgroundColor: colors.primary, borderColor: colors.primary }
-                  ]}
-                  onPress={() => handleAmountSelect(quickAmount)}
-                >
-                  <Text
-                    style={[
-                      styles.quickAmountText,
-                      { color: colors.textSecondary },
-                      amount === quickAmount && { color: '#FFFFFF' }
-                    ]}
-                  >
-                    ₦{quickAmount}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+        {!loadingStatic && staticAccounts.length > 0 && (
+          <View style={[styles.section, { backgroundColor: colors.card }]}>
+            <View style={styles.sectionHeaderRow}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Your Permanent Accounts</Text>
             </View>
+            {staticAccounts.map((a, i) => (
+              <View key={i} style={[styles.accountBox, { backgroundColor: colors.backgroundSecondary }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>{a.bank_name}</Text>
+                  <Text style={{ fontFamily: 'monospace', fontSize: 18, fontWeight: '700', color: colors.textPrimary }}>
+                    {a.account_number}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{a.account_name}</Text>
+                  <View style={[styles.feePill, { backgroundColor: colors.warning + '20' }]}>
+                    <Text style={{ fontSize: 10, fontWeight: '600', color: colors.warning }}>Fee: {a.fee_percent}%</Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => copy(a.account_number)} style={styles.copyBtn}>
+                  <Ionicons name={copied === a.account_number ? 'checkmark-circle' : 'copy-outline'} size={22} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
-        </View>
+        )}
 
-        {/* Instructions */}
-        <View style={[styles.infoCard, { backgroundColor: colors.primaryLight, borderColor: `${colors.primary}20` }]}>
-          <Ionicons name="information-circle" size={20} color={colors.primary} />
-          <Text style={[styles.infoText, { color: colors.textSecondary }]}>{methodDetails.instructions}</Text>
-        </View>
-
-        {/* Additional Info for Bank Transfer */}
-        {method === 'bank' && (
-          <View style={[styles.additionalInfoCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
-            <Ionicons name="time-outline" size={20} color="#F59E0B" />
-            <Text style={[styles.additionalInfoText, { color: '#92400E' }]}>
-              Bank transfers are processed within 1-5 minutes. Your wallet will be credited automatically.
+        {!loadingStatic && staticAccounts.length === 0 && (
+          <View style={[styles.section, { backgroundColor: colors.card }]}>
+            <View style={styles.sectionHeaderRow}>
+              <Ionicons name="business-outline" size={22} color={colors.primary} />
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Get a permanent account</Text>
+            </View>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, marginVertical: 8 }}>
+              Save it, reuse it, no codes needed each time. The CBN requires <Text style={{ fontWeight: '700' }}>BVN verification</Text> before we can issue a permanent account number.
+            </Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('AccountVerification')}
+              style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+            >
+              <Ionicons name="shield-checkmark" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '600', marginLeft: 8 }}>Verify BVN to unlock</Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 11, color: colors.textMuted, textAlign: 'center', marginTop: 8 }}>
+              Not ready to share your BVN? Use a one-time account below.
             </Text>
           </View>
         )}
-      </ScrollView>
 
-      {/* Submit Button */}
-      <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.separator }]}>
-        <TouchableOpacity
-          style={[
-            styles.submitButton,
-            { backgroundColor: colors.primary },
-            (!amount || loading) && { backgroundColor: '#94A3B8', opacity: 0.6 }
-          ]}
-          onPress={handleSubmit}
-          disabled={!amount || loading}
-        >
-          {loading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Text style={styles.submitButtonText}>
-              Continue to {method === 'bank' ? 'Bank Transfer' : 'Card Payment'}
-            </Text>
+        {!loadingStatic && staticAccounts.length === 0 && (
+          <TouchableOpacity
+            onPress={generatePermanent}
+            disabled={generating}
+            style={[styles.secondaryAction, { borderColor: colors.primary }]}
+          >
+            {generating ? <ActivityIndicator color={colors.primary} /> : (
+              <>
+                <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+                <Text style={{ color: colors.primary, fontWeight: '600', marginLeft: 8 }}>Generate Permanent Account</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        <View style={[styles.section, { backgroundColor: colors.card }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+            {staticAccounts.length > 0 ? 'Or fund with a one-time account' : 'Fund with a one-time account'}
+          </Text>
+          <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 12 }}>
+            Enter the amount you want to fund — we'll give you a temporary account number.
+          </Text>
+
+          <View style={[styles.amountInput, { borderColor: colors.primary }]}>
+            <Text style={{ fontSize: 20, color: colors.textPrimary, fontWeight: '700' }}>₦</Text>
+            <TextInput
+              value={amount}
+              onChangeText={(t) => { setAmount(t); setLimitIssue(null); }}
+              keyboardType="numeric"
+              placeholder="0.00"
+              placeholderTextColor={colors.textMuted}
+              style={{ flex: 1, fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginLeft: 8 }}
+            />
+          </View>
+
+          {limitIssue && (
+            <View style={[styles.warnBox, { backgroundColor: '#FEF3F2', borderColor: '#FCA5A5', marginTop: 12 }]}>
+              <Ionicons name="warning" size={18} color="#DC2626" style={{ marginTop: 1 }} />
+              <View style={{ flex: 1, marginLeft: 8 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: '#991B1B' }}>{limitIssue.reason}</Text>
+                {limitIssue.max_allowed_now > 0 && (
+                  <Text style={{ fontSize: 12, color: '#B91C1C', marginTop: 4 }}>
+                    Max you can fund right now: ₦{formatAmount(limitIssue.max_allowed_now.toString())}
+                  </Text>
+                )}
+                {limitIssue.usage?.daily_remaining !== undefined && (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                    <View>
+                      <Text style={{ fontSize: 10, color: '#6B7280' }}>Daily left</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }}>
+                        ₦{formatAmount(limitIssue.usage.daily_remaining.toString())}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text style={{ fontSize: 10, color: '#6B7280' }}>Weekly left</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }}>
+                        ₦{formatAmount(limitIssue.usage.weekly_remaining.toString())}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text style={{ fontSize: 10, color: '#6B7280' }}>Monthly left</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }}>
+                        ₦{formatAmount(limitIssue.usage.monthly_remaining.toString())}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+                <TouchableOpacity onPress={() => navigation.navigate('AccountVerification')} style={{ marginTop: 8 }}>
+                  <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '600' }}>Upgrade to fund more →</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           )}
-        </TouchableOpacity>
-      </View>
 
-      {/* Card Payment Modal */}
-      {showCardModal && (
-        <CardPaymentModal
-          visible={showCardModal}
-          onClose={() => setShowCardModal(false)}
-          amount={amount}
-          userEmail={user?.email || ''}
-          userName={user?.name || ''}
-          userPhone={user?.phone || ''}
-          onPaymentSuccess={() => {
-            setShowCardModal(false);
-            navigation.navigate('Tabs');
-          }}
-          onPaymentCancelled={() => {
-            setShowCardModal(false);
-          }}
-          colors={colors}
-        />
-      )}
+          <TouchableOpacity
+            onPress={submitAmount}
+            disabled={loadingDynamic}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary, marginTop: 12 }]}
+          >
+            {loadingDynamic ? <ActivityIndicator color="#fff" /> : (
+              <Text style={{ color: '#fff', fontWeight: '600' }}>Get One-time Account</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {showDynamic && dynamicAccounts.length > 0 && (
+          <View style={[styles.section, { backgroundColor: colors.card, marginTop: 12 }]}>
+            <View style={[styles.warnBox, { backgroundColor: colors.warning + '15', borderColor: colors.warning + '40' }]}>
+              <Ionicons name="warning-outline" size={16} color={colors.warning} />
+              <Text style={{ fontSize: 11, color: colors.warning, flex: 1, marginLeft: 6 }}>
+                Transfer the exact amount. Each account is single-use and expires in 30 minutes.
+              </Text>
+            </View>
+            {dynamicAccounts.map((a, i) => (
+              <View key={i} style={[styles.accountBox, { backgroundColor: colors.backgroundSecondary }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>{a.bank_name}</Text>
+                  <Text style={{ fontFamily: 'monospace', fontSize: 18, fontWeight: '700', color: colors.textPrimary }}>
+                    {a.account_number}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>{a.account_name}</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 4 }}>
+                    Amount: ₦{formatAmount((a.amount || 0).toString())}
+                  </Text>
+                  <View style={[styles.feePill, { backgroundColor: colors.primary + '15' }]}>
+                    <Text style={{ fontSize: 10, fontWeight: '600', color: colors.primary }}>Fee: {a.fee_percent}%</Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={() => copy(a.account_number)} style={styles.copyBtn}>
+                  <Ionicons name={copied === a.account_number ? 'checkmark-circle' : 'copy-outline'} size={22} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            {remaining && (remaining.daily !== null || remaining.weekly !== null || remaining.monthly !== null) && (
+              <View style={{ marginTop: 12, padding: 10, backgroundColor: colors.backgroundSecondary, borderRadius: 10 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, marginBottom: 6 }}>
+                  AFTER THIS FUNDING, YOU'LL HAVE LEFT
+                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  {remaining.daily !== null && (
+                    <View>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>Daily</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
+                        ₦{formatAmount(remaining.daily.toString())}
+                      </Text>
+                    </View>
+                  )}
+                  {remaining.weekly !== null && (
+                    <View>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>Weekly</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
+                        ₦{formatAmount(remaining.weekly.toString())}
+                      </Text>
+                    </View>
+                  )}
+                  {remaining.monthly !== null && (
+                    <View>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>Monthly</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
+                        ₦{formatAmount(remaining.monthly.toString())}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
-// ─── Modal Styles ─────────────────────────────────────────────────────────────
-const makeModalStyles = (colors: any) => StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', justifyContent: 'flex-end' },
-  dismissArea: { flex: 1 },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40 },
-  handle: { width: 40, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  title: { fontSize: 20, fontFamily: 'Poppins-SemiBold' },
-  closeButton: { padding: 4 },
-  subtitle: { fontSize: 14, fontFamily: 'Poppins-Regular', marginBottom: 20 },
-  detailsCard: { borderRadius: 16, borderWidth: 1, marginBottom: 14, overflow: 'hidden' },
-  detailRow: { flexDirection: 'row', alignItems: 'center', padding: 14 },
-  detailIconBox: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-  detailTexts: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  detailLabel: { fontSize: 13, fontFamily: 'Poppins-Regular', flex: 1 },
-  feeNote: { fontSize: 11, fontFamily: 'Poppins-Regular', marginTop: 2 },
-  detailValue: { fontSize: 14, fontFamily: 'Poppins-SemiBold', textAlign: 'right', maxWidth: '55%' },
-  separator: { height: 1, marginHorizontal: 14 },
-  totalBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14 },
-  totalLabel: { fontSize: 15, fontFamily: 'Poppins-SemiBold' },
-  totalValue: { fontSize: 18, fontFamily: 'Poppins-Bold' },
-  noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 20, paddingHorizontal: 2 },
-  noteText: { flex: 1, fontSize: 11, fontFamily: 'Poppins-Regular', lineHeight: 16 },
-  payButton: { borderRadius: 12, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  payButtonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Poppins-SemiBold' },
-  secureBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 15 },
-  secureText: { fontSize: 12, fontFamily: 'Poppins-Regular' },
-  webViewFullScreen: { flex: 1 },
-  webViewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 54, paddingBottom: 14, borderBottomWidth: 1 },
-  webViewBackButton: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  webViewTitle: { fontSize: 16, fontFamily: 'Poppins-SemiBold' },
-  webViewLoader: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', gap: 14 },
-  webViewLoaderText: { fontSize: 14, fontFamily: 'Poppins-Regular' },
-});
-
-// ─── Screen Styles ────────────────────────────────────────────────────────────
-const makeScreenStyles = (colors: any) => StyleSheet.create({
-  screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20 },
-  backButton: { padding: 4 },
-  title: { fontSize: 18, fontFamily: 'Poppins-SemiBold' },
-  placeholder: { width: 32 },
-  content: { flex: 1, paddingHorizontal: 20 },
-  methodCard: { borderRadius: 16, padding: 24, alignItems: 'center', marginBottom: 24, borderWidth: 1 },
-  methodIcon: { width: 64, height: 64, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  methodTitle: { fontSize: 20, fontFamily: 'Poppins-Bold', marginBottom: 8, textAlign: 'center' },
-  methodDescription: { fontSize: 14, fontFamily: 'Poppins-Regular', textAlign: 'center', lineHeight: 20 },
-  amountSection: { marginBottom: 24 },
-  sectionTitle: { fontSize: 16, fontFamily: 'Poppins-SemiBold', marginBottom: 16 },
-  amountInputContainer: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, padding: 16, borderWidth: 2, marginBottom: 8 },
-  currencySymbol: { fontSize: 24, fontFamily: 'Poppins-Bold', marginRight: 8 },
-  amountInput: { flex: 1, fontSize: 24, fontFamily: 'Poppins-Bold', padding: 0 },
-  errorText: { fontSize: 12, fontFamily: 'Poppins-Regular', marginTop: 4 },
-  quickAmounts: { marginTop: 16 },
-  quickAmountsLabel: { fontSize: 14, fontFamily: 'Poppins-Medium', marginBottom: 12 },
-  quickAmountsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  quickAmountButton: { borderRadius: 8, paddingVertical: 8, paddingHorizontal: 16, borderWidth: 1 },
-  quickAmountText: { fontSize: 14, fontFamily: 'Poppins-Medium' },
-  infoCard: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 12, padding: 16, borderWidth: 1, marginBottom: 16 },
-  infoText: { flex: 1, fontSize: 12, fontFamily: 'Poppins-Regular', marginLeft: 8, lineHeight: 16 },
-  additionalInfoCard: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 12, padding: 16, borderWidth: 1, marginBottom: 16 },
-  additionalInfoText: { flex: 1, fontSize: 12, fontFamily: 'Poppins-Regular', marginLeft: 8, lineHeight: 16 },
-  footer: { padding: 20, marginBottom: 40, borderTopWidth: 1 },
-  submitButton: { borderRadius: 12, padding: 16, alignItems: 'center', justifyContent: 'center' },
-  submitButtonText: { color: '#FFFFFF', fontSize: 16, fontFamily: 'Poppins-SemiBold' },
+const makeStyles = (colors: any) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingTop: 60 },
+  backBtn: { padding: 4 },
+  title: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary },
+  section: { borderRadius: 16, padding: 16, marginBottom: 12 },
+  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  sectionTitle: { fontSize: 15, fontWeight: '700' },
+  accountBox: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, marginTop: 8 },
+  copyBtn: { padding: 8 },
+  feePill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 6 },
+  amountInput: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderRadius: 12, padding: 14 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 12 },
+  secondaryAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 12, borderWidth: 1.5, marginBottom: 12 },
+  warnBox: { flexDirection: 'row', alignItems: 'flex-start', padding: 10, borderRadius: 10, borderWidth: 1, marginBottom: 10 },
 });

@@ -85,6 +85,13 @@ export const API_ENDPOINTS = {
   CREATE_EXPO_TOKEN: 'user/create-expo-token',
   GET_EXPO_TOKEN: 'user/get-expo-token',
   DELETE_EXPO_TOKEN: 'user/delete-expo-token',
+
+  VERIFICATION_METHODS: 'verification-methods',
+  VIRTUAL_ACCOUNTS: 'virtual-accounts',
+  VERIFY_BVN: 'monnify/verify-bvn',
+  VERIFY_NIN: 'monnify/verify-nin',
+  WALLET_FUNDING_LIMITS: 'wallet/funding-limits',
+  WALLET_FUNDING_CHECK: 'wallet/funding-check',
 };
 
 // Generic API response interface
@@ -100,7 +107,7 @@ api.interceptors.request.use(
     try {
       // Import getHeaders here using require to avoid circular dependency
       const { getHeaders } = require('../utils/headers');
-      
+
       const options = {
         method: (config.method?.toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'),
         body: config.data,
@@ -110,12 +117,12 @@ api.interceptors.request.use(
       config.headers = { ...config.headers, ...headers };
     } catch (error: any) {
       console.error('Failed to set headers:', error);
-      
+
       // Check if it's an auth error
       if (error.message?.includes('Unauthorized') || error.message?.includes('Session expired')) {
         throw new Error('Session expired. Please login again.');
       }
-      
+
       throw error;
     }
 

@@ -261,6 +261,50 @@ class WalletService {
     }
   }
 
+  async getVerificationMethods() {
+    const res = await api.get(API_ENDPOINTS.VERIFICATION_METHODS);
+    return res.data.data;
+  }
+
+  async getStaticAccounts(): Promise<any[]> {
+    const res = await api.get(API_ENDPOINTS.VIRTUAL_ACCOUNTS);
+    return res.data.data.accounts || [];
+  }
+
+  async generateStaticAccounts(): Promise<any[]> {
+    const res = await api.post(API_ENDPOINTS.VIRTUAL_ACCOUNTS, { type: 'static' });
+    return res.data.data.accounts || [];
+  }
+
+  async checkFundingAmount(amount: number): Promise<{
+    allowed: boolean; reason: string | null;
+    max_allowed_now: number; usage: any;
+  }> {
+    const res = await api.post(API_ENDPOINTS.WALLET_FUNDING_CHECK, { amount });
+    return res.data.data;
+  }
+
+  async generateDynamicAccounts(amount: number): Promise<{
+    accounts: any[];
+    remaining?: { daily: number | null; weekly: number | null; monthly: number | null };
+  }> {
+    const res = await api.post(API_ENDPOINTS.VIRTUAL_ACCOUNTS, { type: 'dynamic', amount });
+    return {
+      accounts: res.data.data.accounts || [],
+      remaining: res.data.data.remaining,
+    };
+  }
+
+  async verifyBvn(data: { bvn: string; name: string; dateOfBirth: string; mobileNo: string }) {
+    const res = await api.post(API_ENDPOINTS.VERIFY_BVN, data);
+    return res.data;
+  }
+
+  async verifyNin(nin: string) {
+    const res = await api.post(API_ENDPOINTS.VERIFY_NIN, { nin });
+    return res.data;
+  }
+
   // Paystack card payment
   async createPaystackCardPayment(
     data: PaystackCardPaymentRequest
