@@ -19,6 +19,10 @@ import { useProfile } from '../redux/hooks/useProfile';
 import { logoutUser } from '../redux/slices/authSlice';
 import { useTheme } from '../theme/ThemeContext';
 
+// Matches the notification-count badge on the Home screen.
+// Used ONLY on the Account Verification row badge — nothing else.
+const BADGE_RED = '#EF4444';
+
 export default function Profile({ navigation }: { navigation: any }) {
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
@@ -80,6 +84,8 @@ export default function Profile({ navigation }: { navigation: any }) {
     Linking.openURL(url).catch(() => Alert.alert('Error', 'Unable to open link'));
 
   const getInitial = (name?: string) => (name ? name.charAt(0).toUpperCase() : 'U');
+
+  const goToVerification = () => navigation.navigate('AccountVerification');
 
   // ── Sub-components ─────────────────────────────────────────────────────────
   const ProfileItem = ({
@@ -143,24 +149,32 @@ export default function Profile({ navigation }: { navigation: any }) {
             ) : null}
             <Text style={styles.userEmail} numberOfLines={1}>{user?.email}</Text>
 
-            {/* Account Level pills */}
-            <View style={styles.pillsRow}>
+            {/* Account Level + Verify/Verified pills — tappable,
+                BUT NOT RED. Subtle brand-colour for the header pills. */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={goToVerification}
+              style={styles.pillsRow}
+            >
               <View style={styles.levelPill}>
                 <Ionicons name="shield-checkmark" size={13} color="#fff" />
                 <Text style={styles.levelPillText}>Account Level {accountLevel}</Text>
               </View>
+
               {isVerified ? (
                 <View style={[styles.verifiedPill, { backgroundColor: colors.success + '25' }]}>
                   <Ionicons name="checkmark-circle" size={13} color={colors.success} />
                   <Text style={[styles.verifiedPillText, { color: colors.success }]}>Verified</Text>
+                  <Ionicons name="chevron-forward" size={11} color={colors.success} />
                 </View>
               ) : (
                 <View style={[styles.verifiedPill, { backgroundColor: colors.primary + '25' }]}>
                   <Ionicons name="alert-circle" size={13} color={colors.primary} />
                   <Text style={[styles.verifiedPillText, { color: colors.primary }]}>Verify</Text>
+                  <Ionicons name="chevron-forward" size={11} color={colors.primary} />
                 </View>
               )}
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -183,7 +197,7 @@ export default function Profile({ navigation }: { navigation: any }) {
                   ? `Account Level ${accountLevel} • Verified`
                   : `Account Level ${accountLevel} • Verify to raise limits`
               }
-              onPress={() => navigation.navigate('AccountVerification')}
+              onPress={goToVerification}
               rightElement={
                 isVerified ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -193,7 +207,8 @@ export default function Profile({ navigation }: { navigation: any }) {
                     </Text>
                   </View>
                 ) : (
-                  <View style={{ backgroundColor: colors.primary, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+                  // ★ ONLY place the notification red is used
+                  <View style={{ backgroundColor: BADGE_RED, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
                     <Text style={{ color: '#fff', fontSize: 10, fontFamily: 'Poppins-Bold' }}>Verify</Text>
                   </View>
                 )
@@ -378,7 +393,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
     userName: { fontSize: 22, fontFamily: 'Poppins-Bold', color: colors.textPrimary, marginBottom: 2 },
     userContact: { fontSize: 13, fontFamily: 'Poppins-Regular', color: colors.textSecondary, marginBottom: 1 },
     userEmail: { fontSize: 13, fontFamily: 'Poppins-Regular', color: colors.textSecondary },
-    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, alignSelf: 'flex-start' },
     levelPill: {
       flexDirection: 'row',
       alignItems: 'center',
