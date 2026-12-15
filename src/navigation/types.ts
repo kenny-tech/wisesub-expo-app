@@ -59,5 +59,6 @@ export type RootStackParamList = {
     AccountVerification: undefined;
     VerifyBvn: undefined;
     VerifyNin: undefined;
+    OneTimeAccounts: undefined;
     Tabs: undefined;
 };

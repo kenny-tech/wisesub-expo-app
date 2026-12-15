@@ -45,35 +45,13 @@ export default function AccountVerification({ navigation }: { navigation: any })
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.primary }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#fff" />
+      {/* Uniform header — matches ChangePassword */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Account Verification</Text>
-          <Text style={styles.headerSub}>Complete these steps to raise your limits</Text>
-        </View>
-      </View>
-
-      <View style={[styles.levelStrip, { backgroundColor: colors.primary }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={styles.levelBig}>
-            Level {currentDisplayLevel} <Text style={styles.levelOf}>of {totalLevels}</Text>
-          </Text>
-          <View style={styles.verifiedPill}>
-            <Ionicons name="checkmark-circle" size={14} color="#fff" />
-            <Text style={styles.verifiedPillText}>LEVEL {currentDisplayLevel}</Text>
-          </View>
-        </View>
-        <View style={styles.segments}>
-          {Array.from({ length: totalLevels }).map((_, i) => (
-            <View
-              key={i}
-              style={[styles.segment, { backgroundColor: i + 1 <= currentDisplayLevel ? '#fff' : 'rgba(255,255,255,0.25)' }]}
-            />
-          ))}
-        </View>
+        <Text style={styles.title}>Account Verification</Text>
+        <View style={styles.placeholder} />
       </View>
 
       <ScrollView
@@ -81,6 +59,43 @@ export default function AccountVerification({ navigation }: { navigation: any })
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {/* Level summary card */}
+        <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.6 }}>
+                CURRENT STATUS
+              </Text>
+              <Text style={{ fontSize: 24, fontWeight: '800', color: colors.textPrimary, marginTop: 2 }}>
+                Level {currentDisplayLevel}{' '}
+                <Text style={{ fontSize: 14, fontWeight: '500', color: colors.textSecondary }}>
+                  of {totalLevels}
+                </Text>
+              </Text>
+            </View>
+            <View style={[styles.verifiedPill, { backgroundColor: colors.primary + '20' }]}>
+              <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>
+                LEVEL {currentDisplayLevel}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.segments}>
+            {Array.from({ length: totalLevels }).map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.segment,
+                  { backgroundColor: i + 1 <= currentDisplayLevel ? colors.primary : colors.divider },
+                ]}
+              />
+            ))}
+          </View>
+          <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 10 }}>
+            Complete these steps to raise your limits
+          </Text>
+        </View>
+
         {loading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={colors.primary} />
@@ -231,29 +246,20 @@ export default function AccountVerification({ navigation }: { navigation: any })
 const makeStyles = (colors: any) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16,
-    borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20,
   },
-  backBtn: {
-    width: 40, height: 40, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  headerTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  headerSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  levelStrip: { paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
-  levelBig: { color: '#fff', fontSize: 26, fontWeight: '800' },
-  levelOf: { fontSize: 15, fontWeight: '500', color: 'rgba(255,255,255,0.7)' },
+  backButton: { padding: 4 },
+  title: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary },
+  placeholder: { width: 32 },
+  body: { paddingHorizontal: 20, paddingBottom: 80 },
+  summaryCard: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 18 },
   verifiedPill: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.18)',
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20,
   },
-  verifiedPillText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   segments: { flexDirection: 'row', gap: 6, marginTop: 14 },
   segment: { flex: 1, height: 5, borderRadius: 4 },
-  body: { padding: 16, paddingBottom: 80 },
   centerBox: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
   retryBtn: { marginTop: 14, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
   timelineRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },

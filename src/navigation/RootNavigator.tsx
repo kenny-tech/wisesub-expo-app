@@ -22,6 +22,7 @@ import DeleteAccount from '../screens/DeleteAccount';
 import BankTransferDetails from '../screens/fund/BankTransferDetails';
 import FundAmount from '../screens/FundAmount';
 import Notification from '../screens/Notification';
+import OneTimeAccounts from '../screens/OneTimeAccounts';
 import ProfileInfo from '../screens/ProfileInfo';
 import Referral from '../screens/Referral';
 import Support from '../screens/Support';
@@ -99,6 +100,7 @@ export default function RootNavigator() {
       <Stack.Screen name="AccountVerification" component={AccountVerification} options={{ headerShown: false }} />
       <Stack.Screen name="VerifyBvn" component={VerifyBvn} options={{ headerShown: false }} />
       <Stack.Screen name="VerifyNin" component={VerifyNin} options={{ headerShown: false }} />
+      <Stack.Screen name="OneTimeAccounts" component={OneTimeAccounts} options={{ headerShown: false }} />
       <Stack.Screen name="Tabs" component={TabNavigator} />
     </Stack.Navigator>
   );

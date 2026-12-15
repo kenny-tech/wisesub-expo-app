@@ -30,15 +30,17 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={[styles.header, { backgroundColor: colors.primary }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color="#fff" />
+      {/* Uniform header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Verify NIN</Text>
+        <Text style={styles.title}>Verify NIN</Text>
+        <View style={styles.placeholder} />
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 80 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 80 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -60,10 +62,7 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
             </Text>
           </View>
 
-          <TouchableOpacity
-            style={[styles.btn, { backgroundColor: colors.primary }]}
-            onPress={submit} disabled={submitting}
-          >
+          <TouchableOpacity style={[styles.btn, { backgroundColor: colors.primary }]} onPress={submit} disabled={submitting}>
             {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Verify NIN</Text>}
           </TouchableOpacity>
         </View>
@@ -74,9 +73,13 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
 
 const makeStyles = (colors: any) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20, paddingTop: 60, paddingBottom: 16, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
-  backBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.15)', justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20,
+  },
+  backButton: { padding: 4 },
+  title: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary },
+  placeholder: { width: 32 },
   card: { borderRadius: 16, padding: 18 },
   label: { fontSize: 13, marginBottom: 6 },
   input: { borderRadius: 10, padding: 14, fontSize: 15 },
