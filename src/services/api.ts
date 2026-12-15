@@ -1,12 +1,12 @@
 import axios from 'axios';
 
-export const BASE_API = 'https://app.wisesub.com.ng/api/v1/';
-export const IMAGE_BASE_URL = 'https://app.wisesub.com.ng/images';
-export const FLUTTERWAVE_PUBLIC_KEY = 'FLWPUBK-3fe10c6cd18ef925281db5aeffda7781-X';
+// export const BASE_API = 'https://app.wisesub.com.ng/api/v1/';
+// export const IMAGE_BASE_URL = 'https://app.wisesub.com.ng/images';
+// export const FLUTTERWAVE_PUBLIC_KEY = 'FLWPUBK-3fe10c6cd18ef925281db5aeffda7781-X';
 
 // Base API URL
-// export const BASE_API = 'https://3af1-154-118-9-168.ngrok-free.app/api/v1/';
-// export const IMAGE_BASE_URL = 'https://3af1-154-118-9-168.ngrok-free.app/images';
+export const BASE_API = 'https://54a6-154-118-17-14.ngrok-free.app/api/v1/';
+export const IMAGE_BASE_URL = 'https://54a6-154-118-17-14.ngrok-free.app/images';
 // export const FLUTTERWAVE_PUBLIC_KEY = 'FLWPUBK-3fe10c6cd18ef925281db5aeffda7781-X';
 
 // Create UNAUTHENTICATED axios instance for auth endpoints (login, register, etc.)
@@ -86,12 +86,12 @@ export const API_ENDPOINTS = {
   GET_EXPO_TOKEN: 'user/get-expo-token',
   DELETE_EXPO_TOKEN: 'user/delete-expo-token',
 
-  VERIFICATION_METHODS: 'verification-methods',
-  VIRTUAL_ACCOUNTS: 'virtual-accounts',
-  VERIFY_BVN: 'monnify/verify-bvn',
-  VERIFY_NIN: 'monnify/verify-nin',
-  WALLET_FUNDING_LIMITS: 'wallet/funding-limits',
-  WALLET_FUNDING_CHECK: 'wallet/funding-check',
+  VERIFICATION_METHODS: 'user/verification-methods',
+  VIRTUAL_ACCOUNTS: 'user/virtual-accounts',
+  VERIFY_BVN: 'user/verify-bvn',
+  VERIFY_NIN: 'user/verify-nin',
+  WALLET_FUNDING_LIMITS: 'user/wallet/funding-limits',
+  WALLET_FUNDING_CHECK: 'user/wallet/funding-check',
 };
 
 // Generic API response interface

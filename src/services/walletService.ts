@@ -266,19 +266,33 @@ class WalletService {
     return res.data.data;
   }
 
-  async getStaticAccounts(): Promise<any[]> {
+  async getStaticAccounts(): Promise<{
+    accounts: any[];
+    can_add_more: boolean;
+    requires_bvn: boolean;
+    bvn_verified: boolean;
+    next_provider?: string | null;
+  }> {
     const res = await api.get(API_ENDPOINTS.VIRTUAL_ACCOUNTS);
-    return res.data.data.accounts || [];
+    return res.data.data;
   }
 
-  async generateStaticAccounts(): Promise<any[]> {
-    const res = await api.post(API_ENDPOINTS.VIRTUAL_ACCOUNTS, { type: 'static' });
-    return res.data.data.accounts || [];
+  async generateStaticAccounts(generateAll = false): Promise<{
+    accounts: any[];
+    added: any[];
+    can_add_more: boolean;
+    next_provider?: string | null;
+    bvn_verified?: boolean;
+  }> {
+    const res = await api.post(API_ENDPOINTS.VIRTUAL_ACCOUNTS, { type: 'static', all: generateAll });
+    return res.data.data;
   }
 
   async checkFundingAmount(amount: number): Promise<{
-    allowed: boolean; reason: string | null;
-    max_allowed_now: number; usage: any;
+    allowed: boolean;
+    reason: string | null;
+    max_allowed_now: number;
+    usage: any;
   }> {
     const res = await api.post(API_ENDPOINTS.WALLET_FUNDING_CHECK, { amount });
     return res.data.data;

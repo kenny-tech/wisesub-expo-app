@@ -218,7 +218,7 @@ export default function Home({ navigation }: { navigation: any }) {
   useFocusEffect(
     useCallback(() => {
       fetchAllData();
-      walletService.getStaticAccounts().then(setPermanentAccounts).catch(() => { });
+      walletService.getStaticAccounts().then(res => setPermanentAccounts(res.accounts || [])).catch(() => { });
     }, [])
   );
 
@@ -459,33 +459,23 @@ export default function Home({ navigation }: { navigation: any }) {
               </View>
             </View>
             {permanentAccounts.length > 0 && (
-              <View style={[styles.walletContainer, { marginTop: 8 }]}>
-                <View style={[styles.permanentCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Ionicons name="business-outline" size={18} color={colors.primary} />
-                      <Text style={{ fontSize: 15, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary }}>
-                        Permanent Account{permanentAccounts.length > 1 ? 's' : ''}
-                      </Text>
-                    </View>
-                    <TouchableOpacity onPress={() => navigation.navigate('FundAmount', { method: 'bank' })}>
-                      <Text style={{ color: colors.primary, fontSize: 12, fontFamily: 'Poppins-Medium' }}>Fund →</Text>
-                    </TouchableOpacity>
-                  </View>
-                  {permanentAccounts.map((a, i) => (
-                    <View key={i} style={[styles.permanentRow, { backgroundColor: colors.backgroundSecondary }]}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 10, color: colors.textMuted }}>{a.bank_name}</Text>
-                        <Text style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>
-                          {a.account_number}
-                        </Text>
-                      </View>
-                      <TouchableOpacity onPress={() => Clipboard.setStringAsync(a.account_number)}>
-                        <Ionicons name="copy-outline" size={20} color={colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
+                  onPress={() => Clipboard.setStringAsync(permanentAccounts[0].account_number)}
+                >
+                  <Ionicons name="business-outline" size={14} color="rgba(255,255,255,0.9)" />
+                  <Text style={{ color: '#fff', fontSize: 12, marginLeft: 6, fontWeight: '600' }} numberOfLines={1}>
+                    {permanentAccounts[0].bank_name} • {permanentAccounts[0].account_number}
+                  </Text>
+                  <Ionicons name="copy-outline" size={14} color="rgba(255,255,255,0.9)" style={{ marginLeft: 6 }} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('FundAmount', { method: 'bank' })}
+                  style={{ backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14 }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>More ›</Text>
+                </TouchableOpacity>
               </View>
             )}
 

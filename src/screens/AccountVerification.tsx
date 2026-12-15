@@ -2,142 +2,219 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import {
-    ActivityIndicator, KeyboardAvoidingView, Modal, Platform,
-    ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
+  StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { formatAmount } from '../helper/util';
 import { walletService } from '../services/walletService';
 import { useTheme } from '../theme/ThemeContext';
-import { showError, showSuccess } from '../utils/toast';
 
 export default function AccountVerification({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [methods, setMethods] = useState<any[]>([]);
+  const [currentDisplayLevel, setCurrentDisplayLevel] = useState(1);
+  const [totalLevels, setTotalLevels] = useState(3);
   const [expanded, setExpanded] = useState<number | null>(null);
-  const [showForm, setShowForm] = useState<any>(null);
-  const [formData, setFormData] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await walletService.getVerificationMethods();
-      setMethods(data.methods);
-      const firstUnverified = data.methods.find((m: any) => !m.verified);
+      setMethods(data.methods || []);
+      setCurrentDisplayLevel(data.current_display_level || 1);
+      setTotalLevels(data.total_levels || (data.methods?.length || 1));
+      const firstUnverified = (data.methods || []).find((m: any) => !m.verified);
       setExpanded(firstUnverified?.level ?? null);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+    } catch (e: any) {
+      setLoadError(e?.response?.data?.message || 'Unable to load verification methods.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useFocusEffect(useCallback(() => { load(); }, []));
 
-  const openForm = (m: any) => { setShowForm(m); setFormData({}); };
-
-  const submitForm = async () => {
-    if (!showForm) return;
-    setSubmitting(true);
-    try {
-      if (showForm.verify_endpoint.includes('bvn')) {
-        await walletService.verifyBvn({
-          bvn: formData.bvn, name: formData.name,
-          dateOfBirth: formData.dateOfBirth, mobileNo: formData.mobileNo,
-        });
-      } else if (showForm.verify_endpoint.includes('nin')) {
-        await walletService.verifyNin(formData.nin);
-      }
-      showSuccess('Success', 'Verification successful!');
-      setShowForm(null);
-      load();
-    } catch (err: any) {
-      showError('Verification failed', err?.response?.data?.message || 'Please check your details and try again.');
-    } finally { setSubmitting(false); }
+  const goVerify = (m: any) => {
+    if (m.level === 3) return navigation.navigate('VerifyBvn');
+    if (m.level === 4) return navigation.navigate('VerifyNin');
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      {/* Header */}
+      <View style={[styles.header, { backgroundColor: colors.primary }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Account Verification</Text>
-        <View style={{ width: 22 }} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Account Verification</Text>
+          <Text style={styles.headerSub}>Complete these steps to raise your limits</Text>
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
-        <Text style={styles.subtitle}>Upgrade your account to unlock higher limits and permanent accounts.</Text>
+      <View style={[styles.levelStrip, { backgroundColor: colors.primary }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.levelBig}>
+            Level {currentDisplayLevel} <Text style={styles.levelOf}>of {totalLevels}</Text>
+          </Text>
+          <View style={styles.verifiedPill}>
+            <Ionicons name="checkmark-circle" size={14} color="#fff" />
+            <Text style={styles.verifiedPillText}>LEVEL {currentDisplayLevel}</Text>
+          </View>
+        </View>
+        <View style={styles.segments}>
+          {Array.from({ length: totalLevels }).map((_, i) => (
+            <View
+              key={i}
+              style={[styles.segment, { backgroundColor: i + 1 <= currentDisplayLevel ? '#fff' : 'rgba(255,255,255,0.25)' }]}
+            />
+          ))}
+        </View>
+      </View>
 
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {loading ? (
-          <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 40 }} />
+          <View style={styles.centerBox}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={{ color: colors.textMuted, marginTop: 10 }}>Loading verification steps...</Text>
+          </View>
+        ) : loadError ? (
+          <View style={styles.centerBox}>
+            <Ionicons name="alert-circle-outline" size={48} color={colors.error} />
+            <Text style={{ color: colors.textPrimary, fontWeight: '700', marginTop: 10 }}>Could not load steps</Text>
+            <Text style={{ color: colors.textSecondary, textAlign: 'center', marginTop: 4 }}>{loadError}</Text>
+            <TouchableOpacity onPress={load} style={[styles.retryBtn, { backgroundColor: colors.primary }]}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : methods.length === 0 ? (
+          <View style={styles.centerBox}>
+            <Ionicons name="card-outline" size={48} color={colors.textMuted} />
+            <Text style={{ color: colors.textPrimary, fontWeight: '700', marginTop: 10 }}>No verification methods available</Text>
+            <Text style={{ color: colors.textSecondary, textAlign: 'center', marginTop: 4 }}>Please check back later.</Text>
+          </View>
         ) : methods.map((m, idx) => {
           const isExpanded = expanded === m.level;
           const isLast = idx === methods.length - 1;
+          const isNextStep = !m.verified && m.level === methods.find((x: any) => !x.verified)?.level;
+          const displayLevel = m.display_level || (idx + 1);
+
           return (
-            <View key={m.level} style={styles.timeline}>
-              <View style={styles.row}>
-                <View style={[styles.badge, { backgroundColor: m.verified ? colors.success + '20' : colors.backgroundSecondary }]}>
+            <View key={m.level} style={styles.timelineRow}>
+              <View style={styles.timelineCol}>
+                <View
+                  style={[
+                    styles.node,
+                    { backgroundColor: m.verified ? '#22C55E' : isNextStep ? colors.primary : colors.backgroundSecondary },
+                  ]}
+                >
                   {m.verified
-                    ? <Ionicons name="checkmark-circle" size={32} color={colors.success} />
-                    : <Text style={[styles.badgeNum, { color: colors.textMuted }]}>{m.level}</Text>}
+                    ? <Ionicons name="checkmark" size={18} color="#fff" />
+                    : <Text style={{ color: isNextStep ? '#fff' : colors.textMuted, fontWeight: '700' }}>{displayLevel}</Text>}
                 </View>
-                {!isLast && <View style={[styles.line, { backgroundColor: m.verified ? colors.success : colors.divider }]} />}
+                {!isLast && <View style={[styles.line, { backgroundColor: m.verified ? '#22C55E' : colors.divider }]} />}
               </View>
 
-              <View style={[styles.card, { backgroundColor: colors.card }]}>
-                <TouchableOpacity onPress={() => setExpanded(isExpanded ? null : m.level)} style={styles.cardHeader}>
+              <View style={[
+                styles.card,
+                { backgroundColor: colors.card, borderColor: isNextStep ? colors.primary : colors.divider },
+                isNextStep && { borderWidth: 1.5 },
+              ]}>
+                <TouchableOpacity style={styles.cardHeader} onPress={() => setExpanded(isExpanded ? null : m.level)}>
                   <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{m.name}</Text>
-                      {m.verified && (
-                        <View style={[styles.verifiedBadge, { backgroundColor: colors.success + '20' }]}>
-                          <Text style={{ color: colors.success, fontSize: 10, fontWeight: '700' }}>VERIFIED</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={[styles.cardDesc, { color: colors.textSecondary }]}>{m.description}</Text>
+                    <Text style={[styles.levelLabel, { color: colors.textMuted }]}>LEVEL {displayLevel}</Text>
+                    <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>{m.name}</Text>
                   </View>
-                  <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+                  {m.verified ? (
+                    <View style={styles.verifiedBadge}>
+                      <Ionicons name="checkmark" size={12} color="#fff" />
+                      <Text style={styles.verifiedBadgeText}>Verified</Text>
+                    </View>
+                  ) : isNextStep ? (
+                    <View style={[styles.nextBadge, { backgroundColor: colors.primary + '20' }]}>
+                      <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '700' }}>NEXT STEP</Text>
+                    </View>
+                  ) : null}
+                  <Ionicons
+                    name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.textMuted}
+                    style={{ marginLeft: 8 }}
+                  />
                 </TouchableOpacity>
 
                 {isExpanded && (
-                  <View style={styles.cardBody}>
-                    <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>LIMITS</Text>
-                    <View style={styles.limitsGrid}>
-                      {[
-                        { label: 'Single',  value: m.limits.single },
-                        { label: 'Daily',   value: m.limits.daily },
-                        { label: 'Weekly',  value: m.limits.weekly },
-                        { label: 'Monthly', value: m.limits.monthly },
-                      ].map(l => (
-                        <View key={l.label} style={[styles.limitBox, { backgroundColor: colors.backgroundSecondary }]}>
-                          <Text style={{ fontSize: 10, color: colors.textMuted }}>{l.label}</Text>
-                          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
-                            ₦{formatAmount(l.value.toString())}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-
-                    {m.benefits?.length > 0 && (
+                  <View style={[styles.cardBody, { borderTopColor: colors.divider }]}>
+                    {!m.verified && (
                       <>
-                        <Text style={[styles.sectionLabel, { color: colors.textMuted, marginTop: 12 }]}>BENEFITS</Text>
-                        {m.benefits.map((b: string, i: number) => (
-                          <View key={i} style={styles.benefitRow}>
-                            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-                            <Text style={{ fontSize: 13, color: colors.textPrimary, flex: 1 }}>{b}</Text>
+                        <Text style={[styles.bigStepTitle, { color: colors.textPrimary }]}>{m.name}</Text>
+                        <Text style={[styles.stepDesc, { color: colors.textSecondary }]}>{m.description}</Text>
+
+                        {m.requirements?.map((req: string, i: number) => (
+                          <View key={i} style={[styles.reqRow, { backgroundColor: colors.backgroundSecondary }]}>
+                            <View style={[styles.reqIcon, { backgroundColor: colors.primary + '20' }]}>
+                              <Ionicons name="card-outline" size={14} color={colors.primary} />
+                            </View>
+                            <Text style={{ color: colors.textPrimary, fontSize: 13, flex: 1 }}>{req}</Text>
                           </View>
                         ))}
                       </>
                     )}
 
+                    <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+                      {m.verified ? 'YOUR LIMITS AT THIS LEVEL' : 'WHAT YOU GET AT THIS LEVEL'}
+                    </Text>
+                    <View style={[styles.limitsBox, { backgroundColor: colors.backgroundSecondary }]}>
+                      {[
+                        { key: 'single', label: 'Single' },
+                        { key: 'daily', label: 'Daily' },
+                        { key: 'weekly', label: 'Weekly' },
+                        { key: 'monthly', label: 'Monthly' },
+                      ].map(({ key, label }) => {
+                        const newVal = m.limits?.[key];
+                        const prevVal = m.previous_limits?.[key];
+                        const mult = m.multipliers?.[key];
+                        return (
+                          <View key={key} style={styles.limitRow}>
+                            <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{label}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              {!m.verified && prevVal ? (
+                                <>
+                                  <Text style={{ color: colors.textMuted, fontSize: 12, textDecorationLine: 'line-through' }}>
+                                    ₦{formatAmount(prevVal.toString())}
+                                  </Text>
+                                  <Ionicons name="arrow-forward" size={12} color={colors.textMuted} />
+                                </>
+                              ) : null}
+                              <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 13 }}>
+                                ₦{formatAmount((newVal || 0).toString())}
+                              </Text>
+                              {!m.verified && mult && mult > 1 ? (
+                                <View style={styles.multBadge}>
+                                  <Text style={{ color: '#16A34A', fontSize: 10, fontWeight: '700' }}>{mult}x</Text>
+                                </View>
+                              ) : null}
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+
                     {!m.verified && m.verify_endpoint && (
                       <TouchableOpacity
                         style={[styles.upgradeBtn, { backgroundColor: colors.primary }]}
-                        onPress={() => openForm(m)}
+                        onPress={() => goVerify(m)}
                       >
                         <Ionicons name="lock-closed" size={14} color="#fff" />
-                        <Text style={{ color: '#fff', fontWeight: '600' }}>Upgrade Now</Text>
+                        <Text style={{ color: '#fff', fontWeight: '700', marginLeft: 6 }}>Upgrade Now</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -147,83 +224,64 @@ export default function AccountVerification({ navigation }: { navigation: any })
           );
         })}
       </ScrollView>
-
-      <Modal visible={!!showForm} transparent animationType="slide" onRequestClose={() => !submitting && setShowForm(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-          <TouchableOpacity activeOpacity={1} onPress={() => !submitting && setShowForm(null)} style={styles.overlay}>
-            <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{showForm?.name}</Text>
-              <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 16 }}>
-                {showForm?.description}
-              </Text>
-
-              <ScrollView>
-                {showForm?.form_fields?.map((f: any) => (
-                  <View key={f.name} style={{ marginBottom: 12 }}>
-                    <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{f.label}</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: colors.backgroundSecondary, color: colors.textPrimary }]}
-                      placeholder={f.placeholder}
-                      placeholderTextColor={colors.textMuted}
-                      maxLength={f.maxlength}
-                      value={formData[f.name] || ''}
-                      onChangeText={t => setFormData({ ...formData, [f.name]: t })}
-                      keyboardType={f.type === 'tel' ? 'phone-pad' : 'default'}
-                    />
-                  </View>
-                ))}
-              </ScrollView>
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-                <TouchableOpacity
-                  onPress={() => setShowForm(null)} disabled={submitting}
-                  style={[styles.secondaryBtn, { borderColor: colors.divider }]}
-                >
-                  <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={submitForm} disabled={submitting}
-                  style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-                >
-                  {submitting ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '600' }}>Verify</Text>}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableOpacity>
-        </KeyboardAvoidingView>
-      </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const makeStyles = (colors: any) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 20, paddingTop: 60 },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary },
-  body: { paddingHorizontal: 20, paddingBottom: 40 },
-  subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: 20 },
-  timeline: { marginBottom: 16, flexDirection: 'row', gap: 12 },
-  row: { alignItems: 'center', width: 48 },
-  badge: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
-  badgeNum: { fontSize: 18, fontWeight: '700' },
-  line: { width: 2, flex: 1, marginTop: 4, marginBottom: -20 },
-  card: { flex: 1, borderRadius: 16, overflow: 'hidden', padding: 0 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 10 },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
-  cardDesc: { fontSize: 12, marginTop: 2 },
-  verifiedBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  cardBody: { padding: 16, paddingTop: 0, borderTopWidth: 1, borderTopColor: colors.divider },
-  sectionLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginTop: 12, marginBottom: 6 },
-  limitsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  limitBox: { width: '48%', padding: 8, borderRadius: 8 },
-  benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  upgradeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 10, marginTop: 14 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '90%' },
-  modalTitle: { fontSize: 20, fontWeight: '700', marginBottom: 6 },
-  inputLabel: { fontSize: 13, marginBottom: 4 },
-  input: { borderRadius: 10, padding: 14, fontSize: 15 },
-  primaryBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center' },
-  secondaryBtn: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
+  header: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingHorizontal: 20, paddingTop: 60, paddingBottom: 16,
+    borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
+  },
+  backBtn: {
+    width: 40, height: 40, borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  headerTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  headerSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
+  levelStrip: { paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  levelBig: { color: '#fff', fontSize: 26, fontWeight: '800' },
+  levelOf: { fontSize: 15, fontWeight: '500', color: 'rgba(255,255,255,0.7)' },
+  verifiedPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20,
+  },
+  verifiedPillText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  segments: { flexDirection: 'row', gap: 6, marginTop: 14 },
+  segment: { flex: 1, height: 5, borderRadius: 4 },
+  body: { padding: 16, paddingBottom: 80 },
+  centerBox: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
+  retryBtn: { marginTop: 14, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
+  timelineRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  timelineCol: { alignItems: 'center', width: 36 },
+  node: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  line: { width: 2, flex: 1, marginVertical: 4 },
+  card: { flex: 1, borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', padding: 14 },
+  levelLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
+  cardTitle: { fontSize: 15, fontWeight: '700', marginTop: 2 },
+  verifiedBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    backgroundColor: '#16A34A',
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12,
+  },
+  verifiedBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  nextBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+  cardBody: { padding: 14, paddingTop: 12, borderTopWidth: 1 },
+  bigStepTitle: { fontSize: 20, fontWeight: '800', marginBottom: 2 },
+  stepDesc: { fontSize: 13, marginBottom: 10 },
+  reqRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, marginBottom: 6 },
+  reqIcon: { width: 28, height: 28, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  sectionLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.7, marginTop: 8, marginBottom: 8 },
+  limitsBox: { borderRadius: 12, padding: 12, gap: 8 },
+  limitRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  multBadge: { backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
+  upgradeBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    padding: 14, borderRadius: 12, marginTop: 14,
+  },
 });

@@ -2,9 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Application from 'expo-application';
 import React, { useState } from 'react';
 import {
-  ActivityIndicator, Alert, Linking, Modal,
-  ScrollView, StyleSheet, Switch, Text,
-  TouchableOpacity, View,
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useBiometrics } from '../hooks/useBiometrics';
 import { useAppDispatch } from '../redux/hooks';
@@ -30,13 +37,14 @@ export default function Profile({ navigation }: { navigation: any }) {
   } = useBiometrics();
 
   const styles = makeStyles(colors);
+  const accountLevel = (user as any)?.verification_level || 1;
+  const isVerified = accountLevel >= 3;
 
   // ── Logout ─────────────────────────────────────────────────────────────────
   const handleLogout = async () => {
     try {
       setLogoutLoading(true);
       await dispatch(logoutUser()).unwrap();
-      // logoutUser clears SecureStore token + biometric flag automatically
       navigation.reset({ index: 0, routes: [{ name: 'Signin' }] });
     } catch (err: any) {
       Alert.alert('Error', err?.message ?? 'Something went wrong');
@@ -52,12 +60,6 @@ export default function Profile({ navigation }: { navigation: any }) {
     setBiometricToggling(true);
     try {
       if (value) {
-        /**
-         * Enable: the token is already in SecureStore from the last login.
-         * enableBiometric() verifies the token exists, then prompts the
-         * user once with biometric to confirm intent, then sets the flag.
-         * No password is involved.
-         */
         const success = await enableBiometric();
         if (!success) {
           Alert.alert(
@@ -81,10 +83,16 @@ export default function Profile({ navigation }: { navigation: any }) {
 
   // ── Sub-components ─────────────────────────────────────────────────────────
   const ProfileItem = ({
-    icon, title, onPress, isDestructive = false, rightElement,
+    icon,
+    title,
+    subtitle,
+    onPress,
+    isDestructive = false,
+    rightElement,
   }: {
     icon: React.ReactNode;
     title: string;
+    subtitle?: string;
     onPress?: () => void;
     isDestructive?: boolean;
     rightElement?: React.ReactNode;
@@ -98,9 +106,16 @@ export default function Profile({ navigation }: { navigation: any }) {
         <View style={[styles.iconContainer, isDestructive && styles.destructiveIcon]}>
           {icon}
         </View>
-        <Text style={[styles.profileItemText, isDestructive && styles.destructiveText]}>
-          {title}
-        </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.profileItemText, isDestructive && styles.destructiveText]}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={[styles.profileItemSubtext, { color: colors.textMuted }]}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
       </View>
       {rightElement ?? (
         <Ionicons
@@ -122,12 +137,35 @@ export default function Profile({ navigation }: { navigation: any }) {
             <Text style={styles.avatarText}>{getInitial(user?.name)}</Text>
           </View>
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user?.name}</Text>
-            <Text style={styles.userEmail}>{user?.email}</Text>
+            <Text style={styles.userName} numberOfLines={1}>{user?.name}</Text>
+            {(user as any)?.phone ? (
+              <Text style={styles.userContact}>{(user as any).phone}</Text>
+            ) : null}
+            <Text style={styles.userEmail} numberOfLines={1}>{user?.email}</Text>
+
+            {/* Account Level pills */}
+            <View style={styles.pillsRow}>
+              <View style={styles.levelPill}>
+                <Ionicons name="shield-checkmark" size={13} color="#fff" />
+                <Text style={styles.levelPillText}>Account Level {accountLevel}</Text>
+              </View>
+              {isVerified ? (
+                <View style={[styles.verifiedPill, { backgroundColor: colors.success + '25' }]}>
+                  <Ionicons name="checkmark-circle" size={13} color={colors.success} />
+                  <Text style={[styles.verifiedPillText, { color: colors.success }]}>Verified</Text>
+                </View>
+              ) : (
+                <View style={[styles.verifiedPill, { backgroundColor: colors.primary + '25' }]}>
+                  <Ionicons name="alert-circle" size={13} color={colors.primary} />
+                  <Text style={[styles.verifiedPillText, { color: colors.primary }]}>Verify</Text>
+                </View>
+              )}
+            </View>
           </View>
         </View>
       </View>
-      <ScrollView showsVerticalScrollIndicator={false}>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* ── Account ── */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
@@ -137,24 +175,26 @@ export default function Profile({ navigation }: { navigation: any }) {
               title="Profile Information"
               onPress={() => navigation.navigate('ProfileInfo')}
             />
-            {/* <ProfileItem
-              icon={<Ionicons name="people-outline" size={20} color={colors.primary} />}
-              title="Refer & Earn"
-              onPress={() => navigation.navigate('Referral')}
-            /> */}
             <ProfileItem
               icon={<Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />}
               title="Account Verification"
+              subtitle={
+                isVerified
+                  ? `Account Level ${accountLevel} • Verified`
+                  : `Account Level ${accountLevel} • Verify to raise limits`
+              }
               onPress={() => navigation.navigate('AccountVerification')}
               rightElement={
-                (user as any)?.verification_level >= 3 ? (
+                isVerified ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-                    <Text style={{ color: colors.success, fontSize: 12, fontFamily: 'Poppins-Medium' }}>Verified</Text>
+                    <Text style={{ color: colors.success, fontSize: 12, fontFamily: 'Poppins-Medium' }}>
+                      Level {accountLevel}
+                    </Text>
                   </View>
                 ) : (
-                  <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
-                    <Text style={{ color: '#fff', fontSize: 10, fontFamily: 'Poppins-Bold' }}>VERIFY</Text>
+                  <View style={{ backgroundColor: colors.primary, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+                    <Text style={{ color: '#fff', fontSize: 10, fontFamily: 'Poppins-Bold' }}>Verify</Text>
                   </View>
                 )
               }
@@ -312,68 +352,143 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
     screen: { flex: 1, backgroundColor: colors.background },
     header: {
       backgroundColor: colors.background,
-      paddingHorizontal: 20, paddingTop: 60, paddingBottom: 30,
-      borderBottomWidth: 1, borderBottomColor: colors.separator,
+      paddingHorizontal: 20,
+      paddingTop: 60,
+      paddingBottom: 24,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.separator,
     },
     profileHeader: { flexDirection: 'row', alignItems: 'center' },
     avatar: {
-      width: 80, height: 80, borderRadius: 40,
+      width: 80,
+      height: 80,
+      borderRadius: 40,
       backgroundColor: colors.primary,
-      justifyContent: 'center', alignItems: 'center',
+      justifyContent: 'center',
+      alignItems: 'center',
       marginRight: 16,
       shadowColor: colors.primary,
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.2, shadowRadius: 8, elevation: 6,
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 6,
     },
     avatarText: { color: '#FFFFFF', fontSize: 32, fontFamily: 'Poppins-Bold' },
     userInfo: { flex: 1 },
-    userName: { fontSize: 24, fontFamily: 'Poppins-Bold', color: colors.textPrimary, marginBottom: 4 },
-    userEmail: { fontSize: 16, fontFamily: 'Poppins-Regular', color: colors.textSecondary },
+    userName: { fontSize: 22, fontFamily: 'Poppins-Bold', color: colors.textPrimary, marginBottom: 2 },
+    userContact: { fontSize: 13, fontFamily: 'Poppins-Regular', color: colors.textSecondary, marginBottom: 1 },
+    userEmail: { fontSize: 13, fontFamily: 'Poppins-Regular', color: colors.textSecondary },
+    pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+    levelPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 20,
+    },
+    levelPillText: { color: '#fff', fontSize: 11, fontFamily: 'Poppins-SemiBold' },
+    verifiedPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 20,
+    },
+    verifiedPillText: { fontSize: 11, fontFamily: 'Poppins-SemiBold' },
     section: { marginTop: 8, paddingHorizontal: 20 },
     sectionTitle: {
-      fontSize: 14, fontFamily: 'Poppins-SemiBold', color: colors.textSecondary,
-      marginBottom: 12, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5,
+      fontSize: 14,
+      fontFamily: 'Poppins-SemiBold',
+      color: colors.textSecondary,
+      marginBottom: 12,
+      marginTop: 16,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
     },
     sectionContent: {
-      backgroundColor: colors.card, borderRadius: 16, overflow: 'hidden',
-      shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.04, shadowRadius: 8, elevation: 2,
+      backgroundColor: colors.card,
+      borderRadius: 16,
+      overflow: 'hidden',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 8,
+      elevation: 2,
     },
     profileItem: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingVertical: 16, paddingHorizontal: 16,
-      borderBottomWidth: 1, borderBottomColor: colors.separator,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 16,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.separator,
     },
     profileItemLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
     iconContainer: {
-      width: 40, height: 40, borderRadius: 12,
+      width: 40,
+      height: 40,
+      borderRadius: 12,
       backgroundColor: colors.iconContainerBlue,
-      justifyContent: 'center', alignItems: 'center', marginRight: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
     },
     destructiveIcon: { backgroundColor: colors.iconContainerRed },
-    profileItemText: { fontSize: 16, fontFamily: 'Poppins-Medium', color: colors.textPrimary, flex: 1 },
+    profileItemText: { fontSize: 16, fontFamily: 'Poppins-Medium', color: colors.textPrimary },
+    profileItemSubtext: { fontSize: 12, fontFamily: 'Poppins-Regular', marginTop: 2 },
     destructiveText: { color: colors.error },
     versionContainer: { alignItems: 'center', paddingVertical: 32 },
     versionText: { fontSize: 14, fontFamily: 'Poppins-Regular', color: colors.textMuted },
 
     // Modal
     modalOverlay: {
-      flex: 1, backgroundColor: colors.overlay,
-      justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20,
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 20,
     },
     modalContainer: {
-      backgroundColor: colors.card, borderRadius: 24, padding: 24,
-      alignItems: 'center', width: '100%', maxWidth: 400,
-      shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.1, shadowRadius: 16, elevation: 8,
+      backgroundColor: colors.card,
+      borderRadius: 24,
+      padding: 24,
+      alignItems: 'center',
+      width: '100%',
+      maxWidth: 400,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 16,
+      elevation: 8,
     },
     modalIcon: {
-      width: 80, height: 80, borderRadius: 40,
+      width: 80,
+      height: 80,
+      borderRadius: 40,
       backgroundColor: colors.iconContainerRed,
-      justifyContent: 'center', alignItems: 'center', marginBottom: 16,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 16,
     },
-    modalTitle: { fontSize: 20, fontFamily: 'Poppins-Bold', color: colors.textPrimary, marginBottom: 8, textAlign: 'center' },
-    modalDescription: { fontSize: 16, fontFamily: 'Poppins-Regular', color: colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
+    modalTitle: {
+      fontSize: 20,
+      fontFamily: 'Poppins-Bold',
+      color: colors.textPrimary,
+      marginBottom: 8,
+      textAlign: 'center',
+    },
+    modalDescription: {
+      fontSize: 16,
+      fontFamily: 'Poppins-Regular',
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 22,
+      marginBottom: 24,
+    },
     modalButtons: { flexDirection: 'row', gap: 12, width: '100%' },
     modalButton: { flex: 1, height: 52, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
     cancelButton: { backgroundColor: colors.backgroundSecondary, borderWidth: 1, borderColor: colors.divider },

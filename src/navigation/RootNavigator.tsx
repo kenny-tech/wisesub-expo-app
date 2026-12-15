@@ -26,7 +26,10 @@ import ProfileInfo from '../screens/ProfileInfo';
 import Referral from '../screens/Referral';
 import Support from '../screens/Support';
 import TransactionDetail from '../screens/TransactionDetail';
+import VerifyBvn from '../screens/VerifyBvn';
+import VerifyNin from '../screens/VerifyNin';
 import Welcome from '../screens/Welcome';
+
 import TabNavigator from './TabNavigator';
 
 import { getOtpParams } from '../utils/otpStorage';
@@ -93,11 +96,9 @@ export default function RootNavigator() {
       <Stack.Screen name="ChangePin" component={ChangePin} />
       <Stack.Screen name="Education" component={Education} />
       <Stack.Screen name="WAECPurchase" component={WAECPurchase} />
-      <Stack.Screen
-        name="AccountVerification"
-        component={AccountVerification}
-        options={{ headerShown: false }}
-      />
+      <Stack.Screen name="AccountVerification" component={AccountVerification} options={{ headerShown: false }} />
+      <Stack.Screen name="VerifyBvn" component={VerifyBvn} options={{ headerShown: false }} />
+      <Stack.Screen name="VerifyNin" component={VerifyNin} options={{ headerShown: false }} />
       <Stack.Screen name="Tabs" component={TabNavigator} />
     </Stack.Navigator>
   );
