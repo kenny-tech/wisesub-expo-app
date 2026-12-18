@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useState } from 'react';
 import {
-    ScrollView, Share, StyleSheet, Text,
-    TouchableOpacity, View
+  ScrollView, Share, StyleSheet, Text,
+  TouchableOpacity, View,
 } from 'react-native';
 import { formatAmount } from '../helper/util';
 import { useTheme } from '../theme/ThemeContext';
@@ -20,7 +20,6 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
 
-  // Tick every second so any countdowns stay fresh
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -41,6 +40,13 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
     return `${mins}m ${secs}s left`;
   };
 
+  // Compute wallet credit = amount − (amount × fee_percent ÷ 100)
+  const netForCard = (amt: number, feePct: number) => {
+    if (!amt || amt <= 0) return 0;
+    if (!feePct || feePct <= 0) return amt;
+    return Math.max(0, amt - (amt * feePct) / 100);
+  };
+
   return (
     <View style={styles.screen}>
       {/* Uniform header — matches ChangePassword */}
@@ -56,19 +62,30 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Warning banner */}
+        {/* Warning + fee notice */}
         <View style={styles.warningBanner}>
           <Ionicons name="warning" size={18} color="#B45309" style={{ marginTop: 1 }} />
-          <Text style={{ fontSize: 13, color: '#92400E', flex: 1, marginLeft: 8, lineHeight: 18 }}>
-            Transfer exactly ₦{formatAmount(Number(amount).toString())} to ONE account below.
-            Each is single-use and expires in 30 minutes.
-          </Text>
+          <View style={{ flex: 1, marginLeft: 8 }}>
+            <Text style={{ fontSize: 13, color: '#92400E', lineHeight: 18 }}>
+              Transfer exactly ₦{formatAmount(Number(amount).toString())} to ONE account below.
+              Each is single-use and expires in 30 minutes.
+            </Text>
+            <View style={styles.feeDivider} />
+            <Text style={{ fontSize: 12, color: '#92400E', lineHeight: 17 }}>
+              A transaction fee is deducted by the payment provider. Your wallet
+              will be credited with the amount <Text style={{ fontWeight: '700' }}>minus the fee</Text>.
+            </Text>
+          </View>
         </View>
 
         {/* Account cards */}
         <View style={{ gap: 12, marginTop: 16 }}>
           {accounts.map((a: any, i: number) => {
             const amtVal = String(a.amount || amount);
+            const amt = Number(amtVal);
+            const feePct = Number(a.fee_percent || 0);
+            const netAmt = netForCard(amt, feePct);
+
             const accKey = `acc-${a.account_number}-${i}`;
             const amtKey = `amt-${a.account_number}-${i}`;
             const expiry = timeLeftLabel(a.expires_at);
@@ -130,7 +147,7 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, flexWrap: 'wrap', gap: 8 }}>
                   <View style={[styles.tag, { backgroundColor: colors.primary + '15', flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
                     <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primary }}>
-                      Amount: ₦{formatAmount(amtVal)}
+                      Amount to send: ₦{formatAmount(amtVal)}
                     </Text>
                     <TouchableOpacity
                       onPress={() => copy(amtVal, amtKey)}
@@ -149,6 +166,18 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
                     </Text>
                   </View>
                 </View>
+
+                {/* ★ NEW — net wallet credit */}
+                {/* {netAmt > 0 && feePct > 0 && (
+                  <View style={[styles.netRow, { borderTopColor: colors.divider }]}>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1 }}>
+                      You'll receive in your wallet
+                    </Text>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.textPrimary }}>
+                      ₦{formatAmount(netAmt.toString())}
+                    </Text>
+                  </View>
+                )} */}
 
                 {/* Share button */}
                 <TouchableOpacity
@@ -170,7 +199,8 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
         </View>
 
         <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center', marginTop: 16, lineHeight: 18 }}>
-          Once you've transferred the exact amount, your wallet will be credited automatically. You can tap back to return here anytime before the accounts expire.
+          Once you've transferred the exact amount, your wallet will be credited automatically with the net amount.
+          You can tap back to return here anytime before the accounts expire.
         </Text>
       </ScrollView>
     </View>
@@ -190,6 +220,9 @@ const makeStyles = (colors: any) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'flex-start',
     backgroundColor: '#FEF3C7', borderRadius: 10, padding: 12,
   },
+  feeDivider: {
+    height: 1, backgroundColor: '#FDE68A', marginVertical: 8,
+  },
   card: { borderRadius: 16, borderWidth: 1, padding: 16 },
   expiryChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   copyBtn: {
@@ -197,6 +230,10 @@ const makeStyles = (colors: any) => StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
   },
   tag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  netRow: {
+    flexDirection: 'row', alignItems: 'center',
+    marginTop: 12, paddingTop: 12, borderTopWidth: 1,
+  },
   shareBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingVertical: 10, borderRadius: 10, borderWidth: 1, marginTop: 12,

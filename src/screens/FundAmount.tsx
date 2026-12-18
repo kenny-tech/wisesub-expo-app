@@ -94,7 +94,6 @@ export default function FundAmount({ navigation }: { navigation: any }) {
       setRemaining(result.remaining || null);
 
       if (accounts.length > 0) {
-        // ★ Navigate to the dedicated screen — survives back-nav, bank-app switches, etc.
         navigation.navigate('OneTimeAccounts', {
           accounts,
           amount: num,
@@ -122,7 +121,9 @@ export default function FundAmount({ navigation }: { navigation: any }) {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    // ★ Outer View — full-screen dark background
+    <View style={styles.screen}>
+      {/* ★ Header OUTSIDE KAV — stays fixed when keyboard opens */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
@@ -131,206 +132,212 @@ export default function FundAmount({ navigation }: { navigation: any }) {
         <View style={styles.placeholder} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+      {/* ★ KAV wraps only the scroll area, matching ChangePassword's pattern */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Your accounts</Text>
-          {staticAccounts.length > 0 && (
-            <Text style={{ fontSize: 12, color: colors.textMuted }}>
-              {staticAccounts.length} • swipe for more
-            </Text>
-          )}
-        </View>
-
-        {loadingStatic ? (
-          <ActivityIndicator color={colors.primary} style={{ marginVertical: 30 }} />
-        ) : staticAccounts.length === 0 ? (
-          <View style={[styles.cbnCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
-            <View style={styles.cbnRow}>
-              <View style={[styles.cbnIconBox, { backgroundColor: colors.primary + '20' }]}>
-                <Ionicons name="business-outline" size={20} color={colors.primary} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary }}>
-                  Permanent virtual account requires BVN
-                </Text>
-                <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 18 }}>
-                  CBN has mandated that to have a permanent virtual account, you need to provide your BVN.
-                </Text>
-                <TouchableOpacity onPress={() => navigation.navigate('VerifyBvn')}>
-                  <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 8 }}>
-                    Verify your BVN now →
-                  </Text>
-                </TouchableOpacity>
-                <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 6 }}>
-                  You can still fund your wallet instantly with a one-time account below.
-                </Text>
-              </View>
-            </View>
-          </View>
-        ) : (
-          <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 8 }}>
-              {staticAccounts.map((a, i) => {
-                const c = CARD_COLORS[i % CARD_COLORS.length];
-                const accKey = `static-${a.account_number}-${i}`;
-                return (
-                  <View key={i} style={[styles.bankCard, { backgroundColor: c.bg }]}>
-                    <View style={styles.bankCardTop}>
-                      <Text style={styles.bankName}>{a.bank_name}</Text>
-                      <View style={styles.uptimePill}>
-                        <Text style={styles.uptimeText}>100% uptime</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.accLabel}>ACCOUNT NUMBER</Text>
-                    <Text style={styles.accNumber}>{formatNuban(a.account_number)}</Text>
-                    <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>{a.account_name}</Text>
-
-                    <View style={styles.bankMetaRow}>
-                      <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)' }}>Usually credited in 1 min</Text>
-                      <View style={styles.feePill}>
-                        <Text style={styles.feePillText}>Bank charges: {a.fee_percent}%</Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.bankActions}>
-                      <TouchableOpacity style={styles.bankActionBtn} onPress={() => copy(a.account_number, accKey)}>
-                        <Ionicons name={copiedKey === accKey ? 'checkmark-circle' : 'copy-outline'} size={16} color="#fff" />
-                        <Text style={styles.bankActionText}>Copy number</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.bankActionBtn}
-                        onPress={() => Share.share({ message: `${a.bank_name} - ${a.account_number}` })}
-                      >
-                        <Ionicons name="share-outline" size={16} color="#fff" />
-                        <Text style={styles.bankActionText}>Share</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                );
-              })}
-            </ScrollView>
-
-            <View style={[styles.infoBox, { backgroundColor: colors.card, borderColor: colors.divider }]}>
-              <Ionicons name="flash" size={16} color={colors.primary} />
-              <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1, marginLeft: 8 }}>
-                Transfer from any bank app. Your balance updates by itself, no need to tell us.
+        <ScrollView
+          style={{ flex: 1, backgroundColor: colors.background }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Your accounts</Text>
+            {staticAccounts.length > 0 && (
+              <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                {staticAccounts.length} • swipe for more
               </Text>
-            </View>
-
-            {canAddMore && (
-              <TouchableOpacity
-                onPress={addAnother} disabled={generating}
-                style={[styles.addAnotherBtn, { borderColor: colors.divider }]}
-              >
-                {generating ? <ActivityIndicator color={colors.primary} /> : (
-                  <>
-                    <Ionicons name="add" size={18} color={colors.textPrimary} />
-                    <Text style={{ color: colors.textPrimary, fontWeight: '600', marginLeft: 6 }}>
-                      Add another bank account
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
             )}
-          </>
-        )}
+          </View>
 
-        {/* Other ways */}
-        <View style={[styles.sectionHeader, { marginTop: 24 }]}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Other ways</Text>
-          <Text style={{ fontSize: 12, color: colors.textMuted }}>When you need them</Text>
-        </View>
-
-        <View style={[styles.waysCard, { backgroundColor: colors.card, borderColor: colors.divider, borderWidth: 1 }]}>
-          <TouchableOpacity style={styles.wayRow} onPress={() => setShowOneTime(v => !v)}>
-            <View style={[styles.wayIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Ionicons name="time-outline" size={22} color="#D97706" />
+          {loadingStatic ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: 30 }} />
+          ) : staticAccounts.length === 0 ? (
+            <View style={[styles.cbnCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+              <View style={styles.cbnRow}>
+                <View style={[styles.cbnIconBox, { backgroundColor: colors.primary + '20' }]}>
+                  <Ionicons name="business-outline" size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary }}>
+                    Permanent virtual account requires BVN
+                  </Text>
+                  <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 18 }}>
+                    CBN has mandated that to have a permanent virtual account, you need to provide your BVN.
+                  </Text>
+                  <TouchableOpacity onPress={() => navigation.navigate('VerifyBvn')}>
+                    <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 8 }}>
+                      Verify your BVN now →
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 6 }}>
+                    You can still fund your wallet instantly with a one-time account below.
+                  </Text>
+                </View>
+              </View>
             </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>
-                One-time account
-              </Text>
-              <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 19 }}>
-                Instant deposit • no BVN or NIN • bank transfer for one payment • charge 1%
-              </Text>
-            </View>
-            <Ionicons name={showOneTime ? 'chevron-up' : 'chevron-forward'} size={20} color={colors.textMuted} />
-          </TouchableOpacity>
+          ) : (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 8 }}>
+                {staticAccounts.map((a, i) => {
+                  const c = CARD_COLORS[i % CARD_COLORS.length];
+                  const accKey = `static-${a.account_number}-${i}`;
+                  return (
+                    <View key={i} style={[styles.bankCard, { backgroundColor: c.bg }]}>
+                      <View style={styles.bankCardTop}>
+                        <Text style={styles.bankName}>{a.bank_name}</Text>
+                        <View style={styles.uptimePill}>
+                          <Text style={styles.uptimeText}>100% uptime</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.accLabel}>ACCOUNT NUMBER</Text>
+                      <Text style={styles.accNumber}>{formatNuban(a.account_number)}</Text>
+                      <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>{a.account_name}</Text>
 
-          {showOneTime && (
-            <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: colors.divider }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 10 }}>
-                Enter amount you want to fund
-              </Text>
-              <View style={[styles.amountInputBox, { borderColor: colors.primary, backgroundColor: colors.backgroundSecondary }]}>
-                <Text style={{ fontSize: 20, fontWeight: '700', color: colors.textPrimary }}>₦</Text>
-                <TextInput
-                  value={amount}
-                  onChangeText={t => { setAmount(t); setLimitIssue(null); }}
-                  keyboardType="numeric"
-                  placeholder="0.00"
-                  placeholderTextColor={colors.textMuted}
-                  style={{ flex: 1, fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginLeft: 6 }}
-                />
+                      <View style={styles.bankMetaRow}>
+                        <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)' }}>Usually credited in 1 min</Text>
+                        <View style={styles.feePill}>
+                          <Text style={styles.feePillText}>Bank charges: {a.fee_percent}%</Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.bankActions}>
+                        <TouchableOpacity style={styles.bankActionBtn} onPress={() => copy(a.account_number, accKey)}>
+                          <Ionicons name={copiedKey === accKey ? 'checkmark-circle' : 'copy-outline'} size={16} color="#fff" />
+                          <Text style={styles.bankActionText}>Copy number</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.bankActionBtn}
+                          onPress={() => Share.share({ message: `${a.bank_name} - ${a.account_number}` })}
+                        >
+                          <Ionicons name="share-outline" size={16} color="#fff" />
+                          <Text style={styles.bankActionText}>Share</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={[styles.infoBox, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+                <Ionicons name="flash" size={16} color={colors.primary} />
+                <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1, marginLeft: 8 }}>
+                  Transfer from any bank app. Your balance updates by itself, no need to tell us.
+                </Text>
               </View>
 
-              {limitIssue && (
-                <View style={styles.limitBox}>
-                  <Ionicons name="warning" size={18} color="#DC2626" style={{ marginTop: 1 }} />
-                  <View style={{ flex: 1, marginLeft: 8 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#991B1B' }}>{limitIssue.reason}</Text>
-                    {limitIssue.max_allowed_now > 0 && (
-                      <Text style={{ fontSize: 12, color: '#B91C1C', marginTop: 2 }}>
-                        Max now: ₦{formatAmount(limitIssue.max_allowed_now.toString())}
-                      </Text>
-                    )}
-                    <TouchableOpacity onPress={() => navigation.navigate('AccountVerification')}>
-                      <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '700', marginTop: 6 }}>
-                        Upgrade account →
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-
-              <TouchableOpacity
-                onPress={submitOneTime} disabled={loadingDynamic}
-                style={[styles.generateBtn, { backgroundColor: colors.primary }]}
-              >
-                {loadingDynamic ? <ActivityIndicator color="#fff" /> : (
-                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Generate One-time Accounts</Text>
-                )}
-              </TouchableOpacity>
-
-              <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center', marginTop: 8 }}>
-                We'll open a fresh screen with your account details once generated.
-              </Text>
-
-              {/* Re-open the screen if accounts were already generated in this session */}
-              {dynamicAccounts.length > 0 && (
+              {canAddMore && (
                 <TouchableOpacity
-                  onPress={() => navigation.navigate('OneTimeAccounts', {
-                    accounts: dynamicAccounts,
-                    amount: Number(amount),
-                    remaining,
-                  })}
-                  style={[styles.viewAccountsBtn, { borderColor: colors.primary, backgroundColor: colors.primary + '10' }]}
+                  onPress={addAnother} disabled={generating}
+                  style={[styles.addAnotherBtn, { borderColor: colors.divider }]}
                 >
-                  <Ionicons name="card-outline" size={18} color={colors.primary} />
-                  <Text style={{ color: colors.primary, fontWeight: '700', marginLeft: 8 }}>
-                    View one-time accounts ({dynamicAccounts.length})
-                  </Text>
+                  {generating ? <ActivityIndicator color={colors.primary} /> : (
+                    <>
+                      <Ionicons name="add" size={18} color={colors.textPrimary} />
+                      <Text style={{ color: colors.textPrimary, fontWeight: '600', marginLeft: 6 }}>
+                        Add another bank account
+                      </Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               )}
-            </View>
+            </>
           )}
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+
+          {/* Other ways */}
+          <View style={[styles.sectionHeader, { marginTop: 24 }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Other ways</Text>
+          </View>
+
+          <View style={[styles.waysCard, { backgroundColor: colors.card, borderColor: colors.divider, borderWidth: 1 }]}>
+            <TouchableOpacity style={styles.wayRow} onPress={() => setShowOneTime(v => !v)}>
+              <View style={[styles.wayIcon, { backgroundColor: '#FEF3C7' }]}>
+                <Ionicons name="time-outline" size={22} color="#D97706" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>
+                  One-time account
+                </Text>
+                <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 19 }}>
+                  Instant deposit • no BVN or NIN • bank transfer for one payment • charge 1%
+                </Text>
+              </View>
+              <Ionicons name={showOneTime ? 'chevron-up' : 'chevron-forward'} size={20} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            {showOneTime && (
+              <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: colors.divider }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 10 }}>
+                  Enter amount you want to fund
+                </Text>
+                <View style={[styles.amountInputBox, { borderColor: colors.primary, backgroundColor: colors.backgroundSecondary }]}>
+                  <Text style={{ fontSize: 20, fontWeight: '700', color: colors.textPrimary }}>₦</Text>
+                  <TextInput
+                    value={amount}
+                    onChangeText={t => { setAmount(t); setLimitIssue(null); }}
+                    keyboardType="numeric"
+                    placeholder="0.00"
+                    placeholderTextColor={colors.textMuted}
+                    style={{ flex: 1, fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginLeft: 6 }}
+                  />
+                </View>
+
+                {limitIssue && (
+                  <View style={styles.limitBox}>
+                    <Ionicons name="warning" size={18} color="#DC2626" style={{ marginTop: 1 }} />
+                    <View style={{ flex: 1, marginLeft: 8 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#991B1B' }}>{limitIssue.reason}</Text>
+                      {limitIssue.max_allowed_now > 0 && (
+                        <Text style={{ fontSize: 12, color: '#B91C1C', marginTop: 2 }}>
+                          Max now: ₦{formatAmount(limitIssue.max_allowed_now.toString())}
+                        </Text>
+                      )}
+                      <TouchableOpacity onPress={() => navigation.navigate('AccountVerification')}>
+                        <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '700', marginTop: 6 }}>
+                          Upgrade account →
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  onPress={submitOneTime} disabled={loadingDynamic}
+                  style={[styles.generateBtn, { backgroundColor: colors.primary }]}
+                >
+                  {loadingDynamic ? <ActivityIndicator color="#fff" /> : (
+                    <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Generate One-time Accounts</Text>
+                  )}
+                </TouchableOpacity>
+
+                <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center', marginTop: 8 }}>
+                  We'll open a fresh screen with your account details once generated.
+                </Text>
+
+                {dynamicAccounts.length > 0 && (
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate('OneTimeAccounts', {
+                      accounts: dynamicAccounts,
+                      amount: Number(amount),
+                      remaining,
+                    })}
+                    style={[styles.viewAccountsBtn, { borderColor: colors.primary, backgroundColor: colors.primary + '10' }]}
+                  >
+                    <Ionicons name="card-outline" size={18} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontWeight: '700', marginLeft: 8 }}>
+                      View one-time accounts ({dynamicAccounts.length})
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
