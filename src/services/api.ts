@@ -1,12 +1,12 @@
 import axios from 'axios';
 
-// export const BASE_API = 'https://app.wisesub.com.ng/api/v1/';
-// export const IMAGE_BASE_URL = 'https://app.wisesub.com.ng/images';
-// export const FLUTTERWAVE_PUBLIC_KEY = 'FLWPUBK-3fe10c6cd18ef925281db5aeffda7781-X';
+export const BASE_API = 'https://app.wisesub.com.ng/api/v1/';
+export const IMAGE_BASE_URL = 'https://app.wisesub.com.ng/images';
+export const FLUTTERWAVE_PUBLIC_KEY = 'FLWPUBK-3fe10c6cd18ef925281db5aeffda7781-X';
 
 // Base API URL
-export const BASE_API = 'https://54a6-154-118-17-14.ngrok-free.app/api/v1/';
-export const IMAGE_BASE_URL = 'https://54a6-154-118-17-14.ngrok-free.app/images';
+// export const BASE_API = 'https://54a6-154-118-17-14.ngrok-free.app/api/v1/';
+// export const IMAGE_BASE_URL = 'https://54a6-154-118-17-14.ngrok-free.app/images';
 // export const FLUTTERWAVE_PUBLIC_KEY = 'FLWPUBK-3fe10c6cd18ef925281db5aeffda7781-X';
 
 // Create UNAUTHENTICATED axios instance for auth endpoints (login, register, etc.)
