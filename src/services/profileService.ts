@@ -15,6 +15,17 @@ export interface DeleteAccountData {
   password: string;
 }
 
+export interface VerifyBvnData {
+  bvn: string;
+  name: string;
+  dateOfBirth: string;
+  mobileNo: string;
+}
+
+export interface VerifyNinData {
+  nin: string;
+}
+
 export interface UpdateProfileResponse {
   success: boolean;
   message: string;
@@ -41,6 +52,23 @@ export interface DeleteAccountResponse {
   message: string;
 }
 
+export interface VerifyBvnResponse {
+  status?: string;
+  success?: boolean;
+  message: string;
+  data?: any;
+  errors?: Record<string, string[]>;
+}
+
+export interface VerifyNinResponse {
+  status?: string;
+  success?: boolean;
+  message: string;
+  data?: any;
+  errors?: Record<string, string[]>;
+}
+
+
 export interface LogoutResponse {
   success: boolean;
   message: string;
@@ -64,6 +92,24 @@ class ProfileService {
   async changePassword(data: ChangePasswordData): Promise<ChangePasswordResponse> {
     try {
       const response = await api.post<ChangePasswordResponse>(API_ENDPOINTS.CHANGE_PASSWORD, data);
+      return response.data;
+    } catch (error: any) {
+      return this.handleApiError(error);
+    }
+  }
+
+  async verifyBvn(data: VerifyBvnData): Promise<VerifyBvnResponse> {
+    try {
+      const response = await api.post<VerifyBvnResponse>(API_ENDPOINTS.VERIFY_BVN, data);
+      return response.data;
+    } catch (error: any) {
+      return this.handleApiError(error);
+    }
+  }
+
+  async verifyNin(data: VerifyNinData): Promise<VerifyNinResponse> {
+    try {
+      const response = await api.post<VerifyNinResponse>(API_ENDPOINTS.VERIFY_NIN, data);
       return response.data;
     } catch (error: any) {
       return this.handleApiError(error);

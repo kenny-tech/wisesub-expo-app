@@ -5,7 +5,7 @@ import {
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import SimpleDatePicker from '../components/SimpleDatePicker';
-import { walletService } from '../services/walletService';
+import { profileService } from '../services/profileService';
 import { useTheme } from '../theme/ThemeContext';
 import { showError, showSuccess } from '../utils/toast';
 
@@ -36,11 +36,12 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
 
     setSubmitting(true);
     try {
-      await walletService.verifyBvn(form);
+      await profileService.verifyBvn(form);
       showSuccess('BVN Verified', 'Your BVN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
-      showError('Verification failed', e?.response?.data?.message || 'Please check your details and try again.');
+      // handleApiError throws the unwrapped response body → e.message is the server message
+      showError('Verification failed', e?.message || 'Please check your details and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -102,7 +103,7 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
               </View>
             </View>
 
-            {/* Date of birth — three tap-dropdowns */}
+            {/* Date of birth */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Date of Birth</Text>
               <SimpleDatePicker

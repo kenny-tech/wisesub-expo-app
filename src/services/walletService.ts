@@ -309,16 +309,6 @@ class WalletService {
     };
   }
 
-  async verifyBvn(data: { bvn: string; name: string; dateOfBirth: string; mobileNo: string }) {
-    const res = await api.post(API_ENDPOINTS.VERIFY_BVN, data);
-    return res.data;
-  }
-
-  async verifyNin(nin: string) {
-    const res = await api.post(API_ENDPOINTS.VERIFY_NIN, { nin });
-    return res.data;
-  }
-
   // Paystack card payment
   async createPaystackCardPayment(
     data: PaystackCardPaymentRequest

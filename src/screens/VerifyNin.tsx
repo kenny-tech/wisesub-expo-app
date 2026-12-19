@@ -4,7 +4,7 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
-import { walletService } from '../services/walletService';
+import { profileService } from '../services/profileService';
 import { useTheme } from '../theme/ThemeContext';
 import { showError, showSuccess } from '../utils/toast';
 
@@ -16,13 +16,15 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
 
   const submit = async () => {
     if (nin.length !== 11) return showError('Invalid NIN', 'NIN must be 11 digits.');
+
     setSubmitting(true);
     try {
-      await walletService.verifyNin(nin);
+      await profileService.verifyNin({ nin });
       showSuccess('NIN Verified', 'Your NIN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
-      showError('Verification failed', e?.response?.data?.message || 'Please check your NIN and try again.');
+      // handleApiError throws the unwrapped response body → e.message is the server message
+      showError('Verification failed', e?.message || 'Please check your NIN and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -50,7 +52,6 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
           showsVerticalScrollIndicator={false}
         >
           <View style={[styles.card, { backgroundColor: colors.card }]}>
-
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Your 11-digit NIN</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
@@ -74,7 +75,11 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
               </Text>
             </View>
 
-            <TouchableOpacity style={[styles.btn, { backgroundColor: colors.primary }]} onPress={submit} disabled={submitting}>
+            <TouchableOpacity
+              style={[styles.btn, { backgroundColor: colors.primary }]}
+              onPress={submit}
+              disabled={submitting}
+            >
               {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Verify NIN</Text>}
             </TouchableOpacity>
           </View>
