@@ -314,7 +314,7 @@ export default function Home({ navigation }: { navigation: any }) {
     } else if (item.provider_logo && !isCredit) {
       iconElement = <View style={[styles.transactionIcon, styles.debitIconBg]}><Image source={{ uri: item.provider_logo }} style={styles.transactionLogo} contentFit="contain" /></View>;
     } else if (isCredit) {
-      iconElement = <View style={[styles.transactionIcon, styles.creditIcon]}><Ionicons name="arrow-down" size={24} color="#10B981" /></View>;
+      iconElement = <View style={[styles.transactionIcon, styles.creditIcon]}><Ionicons name="arrow-up" size={24} color="#10B981" /></View>;
     } else {
       iconElement = <View style={[styles.transactionIcon, styles.debitIconBg]}><Ionicons name="arrow-up" size={24} color="#EF4444" /></View>;
     }
