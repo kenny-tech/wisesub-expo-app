@@ -29,18 +29,25 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
   };
 
   const submit = async () => {
-    if (form.bvn.length !== 11) return showError('Invalid BVN', 'BVN must be 11 digits.');
-    if (!form.name.trim()) return showError('Missing name', 'Enter your full name as on BVN.');
-    if (!form.dateOfBirth) return showError('Missing date of birth', 'Please select your date of birth.');
-    if (form.mobileNo.length !== 11) return showError('Invalid phone', 'Enter 11-digit phone number.');
+    // Normalize every field before validation and API call.
+    const payload = {
+      bvn: form.bvn.trim(),
+      name: form.name.trim().replace(/\s+/g, ' '),
+      dateOfBirth: form.dateOfBirth.trim(),
+      mobileNo: form.mobileNo.trim(),
+    };
+
+    if (payload.bvn.length !== 11) return showError('Invalid BVN', 'BVN must be 11 digits.');
+    if (!payload.name) return showError('Missing name', 'Enter your full name as on BVN.');
+    if (!payload.dateOfBirth) return showError('Missing date of birth', 'Please select your date of birth.');
+    if (payload.mobileNo.length !== 11) return showError('Invalid phone', 'Enter 11-digit phone number.');
 
     setSubmitting(true);
     try {
-      await profileService.verifyBvn(form);
+      await profileService.verifyBvn(payload);
       showSuccess('BVN Verified', 'Your BVN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
-      // handleApiError throws the unwrapped response body → e.message is the server message
       showError('Verification failed', e?.message || 'Please check your details and try again.');
     } finally {
       setSubmitting(false);

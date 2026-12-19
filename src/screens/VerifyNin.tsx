@@ -15,15 +15,16 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
-    if (nin.length !== 11) return showError('Invalid NIN', 'NIN must be 11 digits.');
+    const trimmedNin = nin.trim();
+
+    if (trimmedNin.length !== 11) return showError('Invalid NIN', 'NIN must be 11 digits.');
 
     setSubmitting(true);
     try {
-      await profileService.verifyNin({ nin });
+      await profileService.verifyNin({ nin: trimmedNin });
       showSuccess('NIN Verified', 'Your NIN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
-      // handleApiError throws the unwrapped response body → e.message is the server message
       showError('Verification failed', e?.message || 'Please check your NIN and try again.');
     } finally {
       setSubmitting(false);
