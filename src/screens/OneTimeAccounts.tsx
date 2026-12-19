@@ -192,7 +192,7 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
                 </View>
 
                 {/* Net wallet credit */}
-                {creditAmt > 0 && (
+                {/* {creditAmt > 0 && (
                   <View style={[styles.netRow, { borderTopColor: colors.divider }]}>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1 }}>
                       You'll receive in your wallet
@@ -201,7 +201,7 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
                       ₦{formatAmount(creditAmt.toString())}
                     </Text>
                   </View>
-                )}
+                )} */}
 
                 {/* Share button */}
                 <TouchableOpacity

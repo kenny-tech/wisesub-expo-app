@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import React, { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform,
-  ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
+  StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import SimpleDatePicker from '../components/SimpleDatePicker';
 import { walletService } from '../services/walletService';
 import { useTheme } from '../theme/ThemeContext';
 import { showError, showSuccess } from '../utils/toast';
@@ -14,7 +14,6 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
   const styles = makeStyles(colors);
   const [form, setForm] = useState({ bvn: '', name: '', dateOfBirth: '', mobileNo: '' });
   const [dobDate, setDobDate] = useState<Date | null>(null);
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const formatDateForApi = (date: Date) => {
@@ -24,15 +23,9 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
     return `${y}-${m}-${d}`;
   };
 
-  const formatDateForDisplay = (date: Date) =>
-    date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
-    if (Platform.OS === 'android') setShowDatePicker(false);
-    if (event.type === 'set' && selectedDate) {
-      setDobDate(selectedDate);
-      setForm({ ...form, dateOfBirth: formatDateForApi(selectedDate) });
-    }
+  const handleDateSelected = (date: Date) => {
+    setDobDate(date);
+    setForm({ ...form, dateOfBirth: formatDateForApi(date) });
   };
 
   const submit = async () => {
@@ -60,7 +53,6 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
-        {/* Uniform header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
@@ -77,7 +69,7 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
         >
           <View style={[styles.card, { backgroundColor: colors.card }]}>
 
-            {/* ── BVN ── */}
+            {/* BVN */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>BVN (11 digits)</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
@@ -94,7 +86,7 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
               </View>
             </View>
 
-            {/* ── Full name ── */}
+            {/* Full name */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Full Name (as on BVN)</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
@@ -110,57 +102,19 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
               </View>
             </View>
 
-            {/* ── Date of birth ── */}
+            {/* Date of birth — three tap-dropdowns */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Date of Birth</Text>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setShowDatePicker(true)}
-                style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}
-              >
-                <Ionicons name="calendar-outline" size={20} color={colors.textSecondary} />
-                <Text style={{ color: dobDate ? colors.textPrimary : colors.textMuted, fontSize: 15, flex: 1 }}>
-                  {dobDate ? formatDateForDisplay(dobDate) : 'Select date of birth'}
-                </Text>
-              </TouchableOpacity>
-
-              {Platform.OS === 'android' && showDatePicker && (
-                <DateTimePicker
-                  value={dobDate || new Date(1995, 0, 1)}
-                  mode="date"
-                  display="default"
-                  maximumDate={new Date()}
-                  minimumDate={new Date(1900, 0, 1)}
-                  onChange={handleDateChange}
-                />
-              )}
-
-              {Platform.OS === 'ios' && (
-                <Modal visible={showDatePicker} transparent animationType="slide" onRequestClose={() => setShowDatePicker(false)}>
-                  <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowDatePicker(false)}>
-                    <View style={[styles.modalSheet, { backgroundColor: colors.card }]}>
-                      <View style={styles.modalHeader}>
-                        <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Select Date of Birth</Text>
-                        <TouchableOpacity onPress={() => setShowDatePicker(false)}>
-                          <Text style={{ color: colors.primary, fontWeight: '700' }}>Done</Text>
-                        </TouchableOpacity>
-                      </View>
-                      <DateTimePicker
-                        value={dobDate || new Date(1995, 0, 1)}
-                        mode="date"
-                        display="spinner"
-                        maximumDate={new Date()}
-                        minimumDate={new Date(1900, 0, 1)}
-                        onChange={handleDateChange}
-                        textColor={colors.textPrimary}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </Modal>
-              )}
+              <SimpleDatePicker
+                value={dobDate}
+                onChange={handleDateSelected}
+                colors={colors}
+                minYear={1900}
+                maxYear={new Date().getFullYear()}
+              />
             </View>
 
-            {/* ── Mobile ── */}
+            {/* Mobile */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Mobile Number</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
@@ -184,7 +138,11 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
               </Text>
             </View>
 
-            <TouchableOpacity style={[styles.btn, { backgroundColor: colors.primary }]} onPress={submit} disabled={submitting}>
+            <TouchableOpacity
+              style={[styles.btn, { backgroundColor: colors.primary }]}
+              onPress={submit}
+              disabled={submitting}
+            >
               {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Verify BVN</Text>}
             </TouchableOpacity>
           </View>
@@ -204,8 +162,6 @@ const makeStyles = (colors: any) => StyleSheet.create({
   title: { fontSize: 18, fontFamily: 'Poppins-SemiBold', color: colors.textPrimary },
   placeholder: { width: 32 },
   card: { borderRadius: 16, padding: 18 },
-
-  // ── Input group (matches ChangePassword) ──
   inputGroup: { marginBottom: 16 },
   label: {
     fontSize: 13,
@@ -228,15 +184,7 @@ const makeStyles = (colors: any) => StyleSheet.create({
     height: '100%',
     paddingVertical: 0,
   },
-
   note: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 10, marginTop: 4 },
   btn: { padding: 15, borderRadius: 12, alignItems: 'center', marginTop: 20 },
   btnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalSheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 30 },
-  modalHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)',
-  },
-  modalTitle: { fontSize: 16, fontWeight: '700' },
 });
