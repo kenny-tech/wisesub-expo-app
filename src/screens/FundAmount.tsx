@@ -22,6 +22,21 @@ const CARD_COLORS = [
 const formatNuban = (n: string) =>
   /^\d{10}$/.test(n) ? n.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : n;
 
+/**
+ * Provider fee label for static cards:
+ *   Payvessel → "₦30 flat"
+ *   Fincra    → "1%"
+ *   Monnify   → "1.5%"
+ */
+const formatFeeLabel = (a: any): string => {
+  if (a.fee_type === 'flat') {
+    const v = Number(a.fee_value || 0);
+    return `₦${Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2)} flat`;
+  }
+  const pct = Number(a.fee_percent ?? a.fee_value ?? 0);
+  return `${pct}%`;
+};
+
 export default function FundAmount({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -200,7 +215,7 @@ export default function FundAmount({ navigation }: { navigation: any }) {
                       <View style={styles.bankMetaRow}>
                         <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)' }}>Usually credited in 1 min</Text>
                         <View style={styles.feePill}>
-                          <Text style={styles.feePillText}>Bank charges: {a.fee_percent}%</Text>
+                          <Text style={styles.feePillText}>Bank charges: {formatFeeLabel(a)}</Text>
                         </View>
                       </View>
 
@@ -262,7 +277,7 @@ export default function FundAmount({ navigation }: { navigation: any }) {
                   One-time account
                 </Text>
                 <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 19 }}>
-                  Instant deposit • no BVN or NIN • bank transfer for one payment • charge 1%
+                  Instant deposit • no BVN or NIN • bank transfer for one payment • provider fee applies
                 </Text>
               </View>
               <Ionicons name={showOneTime ? 'chevron-up' : 'chevron-forward'} size={20} color={colors.textMuted} />

@@ -40,11 +40,36 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
     return `${mins}m ${secs}s left`;
   };
 
-  // Compute wallet credit = amount − (amount × fee_percent ÷ 100)
-  const netForCard = (amt: number, feePct: number) => {
-    if (!amt || amt <= 0) return 0;
-    if (!feePct || feePct <= 0) return amt;
-    return Math.max(0, amt - (amt * feePct) / 100);
+  /**
+   * Provider fee label.
+   * Payvessel → "Fee: ₦30 flat"
+   * Fincra    → "Fee: 1%"
+   * Monnify   → "Fee: 1.5%"
+   */
+  const feeLabel = (a: any): string => {
+    if (a.fee_type === 'flat') {
+      const v = Number(a.fee_value || 0);
+      return `Fee: ₦${Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2)} flat`;
+    }
+    const pct = Number(a.fee_percent ?? a.fee_value ?? 0);
+    return `Fee: ${pct}%`;
+  };
+
+  /**
+   * How much will land in the wallet after the provider fee.
+   * Prefers the backend-computed `expected_credit`; falls back to
+   * computing locally from fee_type / fee_value / fee_percent.
+   */
+  const expectedCredit = (a: any, fallbackAmount: number): number => {
+    if (typeof a.expected_credit === 'number' && a.expected_credit > 0) {
+      return a.expected_credit;
+    }
+    const amt = Number(a.amount || fallbackAmount);
+    if (a.fee_type === 'flat') {
+      return Math.max(0, amt - Number(a.fee_value || 0));
+    }
+    const pct = Number(a.fee_percent || 0);
+    return Math.max(0, amt - (amt * pct) / 100);
   };
 
   return (
@@ -83,8 +108,7 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
           {accounts.map((a: any, i: number) => {
             const amtVal = String(a.amount || amount);
             const amt = Number(amtVal);
-            const feePct = Number(a.fee_percent || 0);
-            const netAmt = netForCard(amt, feePct);
+            const creditAmt = expectedCredit(a, Number(amount));
 
             const accKey = `acc-${a.account_number}-${i}`;
             const amtKey = `amt-${a.account_number}-${i}`;
@@ -162,22 +186,22 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
                   </View>
                   <View style={[styles.tag, { backgroundColor: '#FEF3C7' }]}>
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#B45309' }}>
-                      Fee: {a.fee_percent}%
+                      {feeLabel(a)}
                     </Text>
                   </View>
                 </View>
 
-                {/* ★ NEW — net wallet credit */}
-                {/* {netAmt > 0 && feePct > 0 && (
+                {/* Net wallet credit */}
+                {creditAmt > 0 && (
                   <View style={[styles.netRow, { borderTopColor: colors.divider }]}>
                     <Text style={{ fontSize: 12, color: colors.textSecondary, flex: 1 }}>
                       You'll receive in your wallet
                     </Text>
                     <Text style={{ fontSize: 15, fontWeight: '800', color: colors.textPrimary }}>
-                      ₦{formatAmount(netAmt.toString())}
+                      ₦{formatAmount(creditAmt.toString())}
                     </Text>
                   </View>
-                )} */}
+                )}
 
                 {/* Share button */}
                 <TouchableOpacity
