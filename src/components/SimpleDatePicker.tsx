@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Modal, Pressable, ScrollView, StyleSheet, Text,
+  Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text,
   TouchableOpacity, View,
 } from 'react-native';
 
@@ -36,15 +36,16 @@ function PickerModal({
 
   const selectedIndex = options.findIndex((o) => o.value === selectedValue);
 
-  // Reset the flag each time the modal opens so auto-scroll runs again
+  // ★ Dismiss keyboard the moment the modal becomes visible.
+  // Prevents layout thrash on Android when the picker opens while the
+  // parent form's keyboard is still sliding down.
   useEffect(() => {
     if (visible) {
+      Keyboard.dismiss();
       didAutoScroll.current = false;
     }
   }, [visible]);
 
-  // Scroll to the selected item once the content is laid out.
-  // Uses setTimeout(60) so the modal has time to mount.
   const handleAutoScroll = () => {
     if (didAutoScroll.current || selectedIndex < 0) return;
     didAutoScroll.current = true;
@@ -52,9 +53,7 @@ function PickerModal({
       try {
         const y = Math.max(0, (selectedIndex - 2) * ITEM_HEIGHT);
         scrollRef.current?.scrollTo({ y, animated: false });
-      } catch {
-        // Safe — no rethrow, scroll is cosmetic
-      }
+      } catch {}
     }, 60);
   };
 
@@ -67,8 +66,6 @@ function PickerModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        {/* Backdrop — tap outside to close. Pressable, not TouchableOpacity,
-            so it doesn't become a gesture responder that blocks scroll. */}
         <Pressable style={{ flex: 1 }} onPress={onClose} />
 
         <View style={[styles.sheet, { backgroundColor: colors.card }]}>
@@ -169,25 +166,28 @@ export default function SimpleDatePicker({
     value: i,
   }));
 
-  // Years descending — most recent at the top
   const yearOptions: Option[] = Array.from(
     { length: maxYear - minYear + 1 },
     (_, i) => ({ label: String(maxYear - i), value: maxYear - i })
   );
 
-  // Clamp day when month/year changes (e.g. Feb 31 → Feb 28)
   const applyDate = (d: number, m: number, y: number) => {
     const maxDay = new Date(y, m + 1, 0).getDate();
     onChange(new Date(y, m, Math.min(d, maxDay)));
   };
 
+  // ★ Dismiss keyboard before opening each picker.
+  // Without this, Android's adjustResize fights with the Modal opening.
+  const openDay = () => { Keyboard.dismiss(); setShowDay(true); };
+  const openMonth = () => { Keyboard.dismiss(); setShowMonth(true); };
+  const openYear = () => { Keyboard.dismiss(); setShowYear(true); };
+
   return (
     <>
       <View style={styles.row}>
-        {/* Day */}
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={() => setShowDay(true)}
+          onPress={openDay}
           style={[
             styles.field,
             { flex: 1, backgroundColor: colors.backgroundSecondary, borderColor: colors.divider },
@@ -202,10 +202,9 @@ export default function SimpleDatePicker({
           </View>
         </TouchableOpacity>
 
-        {/* Month */}
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={() => setShowMonth(true)}
+          onPress={openMonth}
           style={[
             styles.field,
             { flex: 1, backgroundColor: colors.backgroundSecondary, borderColor: colors.divider },
@@ -220,10 +219,9 @@ export default function SimpleDatePicker({
           </View>
         </TouchableOpacity>
 
-        {/* Year */}
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={() => setShowYear(true)}
+          onPress={openYear}
           style={[
             styles.field,
             { flex: 1, backgroundColor: colors.backgroundSecondary, borderColor: colors.divider },
