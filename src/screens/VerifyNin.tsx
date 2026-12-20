@@ -72,7 +72,7 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
             <View style={[styles.note, { backgroundColor: colors.primary + '15' }]}>
               <Ionicons name="lock-closed" size={14} color={colors.primary} />
               <Text style={{ color: colors.textSecondary, fontSize: 12, flex: 1, marginLeft: 8 }}>
-                Your NIN is verified securely and used only for identity confirmation.
+                Your NIN is verified securely. Your identity details from BVN are reused automatically.
               </Text>
             </View>
 

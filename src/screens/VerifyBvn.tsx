@@ -12,7 +12,16 @@ import { showError, showSuccess } from '../utils/toast';
 export default function VerifyBvn({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const [form, setForm] = useState({ bvn: '', name: '', dateOfBirth: '', mobileNo: '' });
+
+  const [form, setForm] = useState({
+    bvn: '',
+    first_name: '',
+    middle_name: '',
+    last_name: '',
+    gender: '' as '' | 'MALE' | 'FEMALE',
+    birthday: '',
+    phone_number: '',
+  });
   const [dobDate, setDobDate] = useState<Date | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -25,26 +34,39 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
 
   const handleDateSelected = (date: Date) => {
     setDobDate(date);
-    setForm({ ...form, dateOfBirth: formatDateForApi(date) });
+    setForm({ ...form, birthday: formatDateForApi(date) });
   };
 
   const submit = async () => {
-    // Normalize every field before validation and API call.
+    // Trim + normalize
     const payload = {
-      bvn: form.bvn.trim(),
-      name: form.name.trim().replace(/\s+/g, ' '),
-      dateOfBirth: form.dateOfBirth.trim(),
-      mobileNo: form.mobileNo.trim(),
+      bvn:          form.bvn.trim(),
+      first_name:   form.first_name.trim().replace(/\s+/g, ' '),
+      middle_name:  form.middle_name.trim().replace(/\s+/g, ' ') || undefined,
+      last_name:    form.last_name.trim().replace(/\s+/g, ' '),
+      gender:       form.gender,
+      birthday:     form.birthday.trim(),
+      phone_number: form.phone_number.trim(),
     };
 
-    if (payload.bvn.length !== 11) return showError('Invalid BVN', 'BVN must be 11 digits.');
-    if (!payload.name) return showError('Missing name', 'Enter your full name as on BVN.');
-    if (!payload.dateOfBirth) return showError('Missing date of birth', 'Please select your date of birth.');
-    if (payload.mobileNo.length !== 11) return showError('Invalid phone', 'Enter 11-digit phone number.');
+    if (payload.bvn.length !== 11)          return showError('Invalid BVN', 'BVN must be 11 digits.');
+    if (!payload.first_name)                return showError('Missing first name', 'Enter your first name as on BVN.');
+    if (!payload.last_name)                 return showError('Missing last name', 'Enter your last name as on BVN.');
+    if (!payload.gender)                    return showError('Missing gender', 'Please select your gender.');
+    if (!payload.birthday)                  return showError('Missing date of birth', 'Please select your date of birth.');
+    if (payload.phone_number.length !== 11) return showError('Invalid phone', 'Enter 11-digit phone number.');
 
     setSubmitting(true);
     try {
-      await profileService.verifyBvn(payload);
+      await profileService.verifyBvn({
+        bvn:          payload.bvn,
+        first_name:   payload.first_name,
+        middle_name:  payload.middle_name,
+        last_name:    payload.last_name,
+        gender:       payload.gender as 'MALE' | 'FEMALE',
+        birthday:     payload.birthday,
+        phone_number: payload.phone_number,
+      });
       showSuccess('BVN Verified', 'Your BVN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
@@ -94,23 +116,93 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
               </View>
             </View>
 
-            {/* Full name */}
+            {/* First name */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Full Name (as on BVN)</Text>
+              <Text style={styles.label}>First Name</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
                 <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
                 <TextInput
                   style={[styles.textInput, { color: colors.textPrimary }]}
-                  value={form.name}
-                  onChangeText={t => setForm({ ...form, name: t })}
-                  placeholder="SAMUEL PETER"
+                  value={form.first_name}
+                  onChangeText={t => setForm({ ...form, first_name: t })}
+                  placeholder="Enter your First Name"
                   placeholderTextColor={colors.textMuted}
                   autoCapitalize="characters"
                 />
               </View>
             </View>
 
-            {/* Date of birth */}
+            {/* Middle name */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Middle Name <Text style={{ color: colors.textMuted, fontWeight: '400' }}>(optional)</Text></Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
+                <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={[styles.textInput, { color: colors.textPrimary }]}
+                  value={form.middle_name}
+                  onChangeText={t => setForm({ ...form, middle_name: t })}
+                  placeholder="Enter your Middle Name"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="characters"
+                />
+              </View>
+            </View>
+
+            {/* Last name */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Last Name</Text>
+              <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
+                <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
+                <TextInput
+                  style={[styles.textInput, { color: colors.textPrimary }]}
+                  value={form.last_name}
+                  onChangeText={t => setForm({ ...form, last_name: t })}
+                  placeholder="Enter your Surname"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="characters"
+                />
+              </View>
+            </View>
+
+            {/* Gender */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Gender</Text>
+              <View style={styles.genderRow}>
+                {(['MALE', 'FEMALE'] as const).map((g) => {
+                  const selected = form.gender === g;
+                  return (
+                    <TouchableOpacity
+                      key={g}
+                      activeOpacity={0.7}
+                      onPress={() => setForm({ ...form, gender: g })}
+                      style={[
+                        styles.genderBtn,
+                        {
+                          backgroundColor: selected ? colors.primary : colors.backgroundSecondary,
+                          borderColor: selected ? colors.primary : colors.divider,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={g === 'MALE' ? 'male' : 'female'}
+                        size={18}
+                        color={selected ? '#fff' : colors.textSecondary}
+                      />
+                      <Text style={{
+                        color: selected ? '#fff' : colors.textPrimary,
+                        fontWeight: '600',
+                        marginLeft: 6,
+                        fontSize: 15,
+                      }}>
+                        {g === 'MALE' ? 'Male' : 'Female'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Date of Birth */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Date of Birth</Text>
               <SimpleDatePicker
@@ -122,17 +214,17 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
               />
             </View>
 
-            {/* Mobile */}
+            {/* Phone Number */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Mobile Number</Text>
+              <Text style={styles.label}>Phone Number (registered with BVN)</Text>
               <View style={[styles.inputContainer, { backgroundColor: colors.backgroundSecondary, borderColor: colors.divider }]}>
                 <Ionicons name="call-outline" size={20} color={colors.textSecondary} />
                 <TextInput
                   style={[styles.textInput, { color: colors.textPrimary }]}
                   keyboardType="phone-pad"
                   maxLength={11}
-                  value={form.mobileNo}
-                  onChangeText={t => setForm({ ...form, mobileNo: t.replace(/\D/g, '') })}
+                  value={form.phone_number}
+                  onChangeText={t => setForm({ ...form, phone_number: t.replace(/\D/g, '') })}
                   placeholder="08142223149"
                   placeholderTextColor={colors.textMuted}
                 />
@@ -191,6 +283,16 @@ const makeStyles = (colors: any) => StyleSheet.create({
     fontSize: 15,
     height: '100%',
     paddingVertical: 0,
+  },
+  genderRow: { flexDirection: 'row', gap: 10 },
+  genderBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   note: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 10, marginTop: 4 },
   btn: { padding: 15, borderRadius: 12, alignItems: 'center', marginTop: 20 },

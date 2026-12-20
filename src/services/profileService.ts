@@ -17,9 +17,12 @@ export interface DeleteAccountData {
 
 export interface VerifyBvnData {
   bvn: string;
-  name: string;
-  dateOfBirth: string;
-  mobileNo: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  gender: 'MALE' | 'FEMALE';
+  birthday: string;          // YYYY-MM-DD
+  phone_number: string;
 }
 
 export interface VerifyNinData {
@@ -68,7 +71,6 @@ export interface VerifyNinResponse {
   errors?: Record<string, string[]>;
 }
 
-
 export interface LogoutResponse {
   success: boolean;
   message: string;
@@ -115,7 +117,7 @@ class ProfileService {
       return this.handleApiError(error);
     }
   }
-
+  
   async deleteAccount(data: DeleteAccountData): Promise<DeleteAccountResponse> {
     try {
       const response = await api.post<DeleteAccountResponse>(API_ENDPOINTS.DELETE_ACCOUNT, data);
