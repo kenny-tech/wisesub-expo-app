@@ -29,14 +29,34 @@ export default function VerifyBvn({ navigation }: { navigation: any }) {
   };
 
   const submit = async () => {
-    if (form.bvn.length !== 11) return showError('Invalid BVN', 'BVN must be 11 digits.');
-    if (!form.name.trim()) return showError('Missing name', 'Enter your full name as on BVN.');
-    if (!form.dateOfBirth) return showError('Missing date of birth', 'Please select your date of birth.');
-    if (form.mobileNo.length !== 11) return showError('Invalid phone', 'Enter 11-digit phone number.');
+    const payload = {
+      bvn: form.bvn.trim(),
+      name: form.name.trim(),
+      dateOfBirth: form.dateOfBirth.trim(),
+      mobileNo: form.mobileNo.trim(),
+    };
+
+    if (payload.bvn.length !== 11) {
+      return showError('Invalid BVN', 'BVN must be 11 digits.');
+    }
+
+    if (!payload.name) {
+      return showError('Missing name', 'Enter your full name as on BVN.');
+    }
+
+    if (!payload.dateOfBirth) {
+      return showError('Missing date of birth', 'Please select your date of birth.');
+    }
+
+    if (payload.mobileNo.length !== 11) {
+      return showError('Invalid phone', 'Enter 11-digit phone number.');
+    }
 
     setSubmitting(true);
+
     try {
-      await profileService.verifyBvn(form);
+      await profileService.verifyBvn(payload);
+
       showSuccess('BVN Verified', 'Your BVN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
