@@ -15,16 +15,15 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
-    const trimmedNin = nin.trim();
-
-    if (trimmedNin.length !== 11) return showError('Invalid NIN', 'NIN must be 11 digits.');
+    if (nin.length !== 11) return showError('Invalid NIN', 'NIN must be 11 digits.');
 
     setSubmitting(true);
     try {
-      await profileService.verifyNin({ nin: trimmedNin });
+      await profileService.verifyNin({ nin });
       showSuccess('NIN Verified', 'Your NIN has been verified successfully.');
       navigation.goBack();
     } catch (e: any) {
+      // handleApiError throws the unwrapped response body → e.message is the server message
       showError('Verification failed', e?.message || 'Please check your NIN and try again.');
     } finally {
       setSubmitting(false);
@@ -72,7 +71,7 @@ export default function VerifyNin({ navigation }: { navigation: any }) {
             <View style={[styles.note, { backgroundColor: colors.primary + '15' }]}>
               <Ionicons name="lock-closed" size={14} color={colors.primary} />
               <Text style={{ color: colors.textSecondary, fontSize: 12, flex: 1, marginLeft: 8 }}>
-                Your NIN is verified securely. Your identity details from BVN are reused automatically.
+                Your NIN is verified securely and used only for identity confirmation.
               </Text>
             </View>
 

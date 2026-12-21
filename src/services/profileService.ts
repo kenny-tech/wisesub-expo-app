@@ -17,12 +17,9 @@ export interface DeleteAccountData {
 
 export interface VerifyBvnData {
   bvn: string;
-  first_name: string;
-  middle_name?: string;
-  last_name: string;
-  gender: 'MALE' | 'FEMALE';
-  birthday: string;          // YYYY-MM-DD
-  phone_number: string;
+  name: string;
+  dateOfBirth: string;
+  mobileNo: string;
 }
 
 export interface VerifyNinData {
@@ -100,7 +97,7 @@ class ProfileService {
     }
   }
 
-  async verifyBvn(data: VerifyBvnData): Promise<VerifyBvnResponse> {
+   async verifyBvn(data: VerifyBvnData): Promise<VerifyBvnResponse> {
     try {
       const response = await api.post<VerifyBvnResponse>(API_ENDPOINTS.VERIFY_BVN, data);
       return response.data;
