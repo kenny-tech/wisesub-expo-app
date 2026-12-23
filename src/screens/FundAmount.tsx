@@ -243,13 +243,33 @@ export default function FundAmount({ navigation }: { navigation: any }) {
                     <View key={i} style={[styles.bankCard, { backgroundColor: c.bg }]}>
                       <View style={styles.bankCardTop}>
                         <Text style={styles.bankName}>{a.bank_name}</Text>
-                        <View style={styles.uptimePill}>
+                        {/* <View style={styles.uptimePill}>
                           <Text style={styles.uptimeText}>100% uptime</Text>
-                        </View>
+                        </View> */}
                       </View>
-                      <Text style={styles.accLabel}>ACCOUNT NUMBER</Text>
-                      <Text style={styles.accNumber}>{formatNuban(a.account_number)}</Text>
-                      <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>{a.account_name}</Text>
+                      <Text
+                        style={styles.accLabel}
+                        numberOfLines={1}
+                      >
+                        ACCOUNT NUMBER
+                      </Text>
+
+                      <Text
+                        style={styles.accNumber}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
+                        {formatNuban(a.account_number)}
+                      </Text>
+
+                      <Text
+                        style={styles.accName}
+                        numberOfLines={2}
+                        ellipsizeMode="tail"
+                      >
+                        {a.account_name}
+                      </Text>
 
                       <View style={styles.bankMetaRow}>
                         <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.9)' }}>Usually credited in 1 min</Text>
@@ -409,7 +429,21 @@ const makeStyles = (colors: any) => StyleSheet.create({
   cbnCard: { borderRadius: 16, padding: 16, borderWidth: 1, marginBottom: 12 },
   cbnRow: { flexDirection: 'row', gap: 12 },
   cbnIconBox: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  bankCard: { width: 300, borderRadius: 20, padding: 18, marginRight: 12, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+  bankCard: { width: 300, borderRadius: 20, padding: 18, marginRight: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+  accNumber: {
+    color: '#fff',
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+    marginTop: 4,
+  },
+  accName: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 11,
+    marginTop: 2,
+    // allow wrapping within the card
+    flexShrink: 1,
+  },
   bankCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bankName: { color: '#fff', fontSize: 17, fontWeight: '800' },
   uptimePill: { backgroundColor: 'rgba(255,255,255,0.25)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },

@@ -438,7 +438,7 @@ export default function Home({ navigation }: { navigation: any }) {
                   </View>
                 )}
 
-                {/* ── Permanent account — INSIDE the wallet card, after the balances ── */}
+                {/* ── Permanent account — INSIDE the wallet card ── */}
                 {hasPermanentAccount && (
                   <View style={styles.bankDetailsContainer}>
                     <View style={styles.bankDetailsRow}>
@@ -446,17 +446,31 @@ export default function Home({ navigation }: { navigation: any }) {
                         style={styles.bankDetailsLeft}
                         onPress={() => Clipboard.setStringAsync(primaryAccount.account_number)}
                       >
-                        <Ionicons name="business-outline" size={14} color="rgba(255,255,255,0.9)" />
-                        <Text style={styles.bankDetailsText} numberOfLines={1}>
+                        {/* <Ionicons
+                          name="business-outline"
+                          size={14}
+                          color="rgba(255,255,255,0.9)"
+                        /> */}
+                        <Text
+                          style={styles.bankDetailsText}
+                          numberOfLines={2}
+                          ellipsizeMode="tail"
+                        >
                           {primaryAccount.bank_name} • {primaryAccount.account_number}
                         </Text>
-                        <Ionicons name="copy-outline" size={14} color="rgba(255,255,255,0.9)" style={{ marginLeft: 6 }} />
+                        <Ionicons
+                          name="copy-outline"
+                          size={14}
+                          color="rgba(255,255,255,0.9)"
+                          style={{ marginLeft: 6 }}
+                        />
                       </TouchableOpacity>
+
                       <TouchableOpacity
                         onPress={() => navigation.navigate('FundAmount', { method: 'bank' })}
                         style={styles.bankDetailsMoreBtn}
                       >
-                        <Text style={styles.bankDetailsMoreText}>More ›</Text>
+                        <Text style={styles.bankDetailsMoreText}>›</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
