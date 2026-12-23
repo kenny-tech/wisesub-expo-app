@@ -164,7 +164,8 @@ export default function OneTimeAccounts({ navigation, route }: { navigation: any
                 </View>
 
                 <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4 }}>
-                  {a.account_name}
+                  {/* {a.account_name} */}
+                  Smartverse Technologies Limited
                 </Text>
 
                 {/* Amount + fee row */}
