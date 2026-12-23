@@ -22,12 +22,6 @@ const CARD_COLORS = [
 const formatNuban = (n: string) =>
   /^\d{10}$/.test(n) ? n.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : n;
 
-/**
- * Provider fee label for static cards:
- *   Payvessel → "₦30 flat"
- *   Fincra    → "1%"
- *   Monnify   → "1.5%"
- */
 const formatFeeLabel = (a: any): string => {
   if (a.fee_type === 'flat') {
     const v = Number(a.fee_value || 0);
@@ -136,9 +130,7 @@ export default function FundAmount({ navigation }: { navigation: any }) {
   };
 
   return (
-    // ★ Outer View — full-screen dark background
     <View style={styles.screen}>
-      {/* ★ Header OUTSIDE KAV — stays fixed when keyboard opens */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
@@ -147,7 +139,6 @@ export default function FundAmount({ navigation }: { navigation: any }) {
         <View style={styles.placeholder} />
       </View>
 
-      {/* ★ KAV wraps only the scroll area, matching ChangePassword's pattern */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -170,7 +161,8 @@ export default function FundAmount({ navigation }: { navigation: any }) {
 
           {loadingStatic ? (
             <ActivityIndicator color={colors.primary} style={{ marginVertical: 30 }} />
-          ) : staticAccounts.length === 0 ? (
+          ) : staticAccounts.length === 0 && !bvnVerified ? (
+            /* ── State 1: no accounts, BVN not verified ── */
             <View style={[styles.cbnCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
               <View style={styles.cbnRow}>
                 <View style={[styles.cbnIconBox, { backgroundColor: colors.primary + '20' }]}>
@@ -194,7 +186,54 @@ export default function FundAmount({ navigation }: { navigation: any }) {
                 </View>
               </View>
             </View>
+          ) : staticAccounts.length === 0 && bvnVerified ? (
+            /* ── State 2: no accounts, BVN IS verified → generate first account ── */
+            <View style={[styles.cbnCard, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+              <View style={styles.cbnRow}>
+                <View style={[styles.cbnIconBox, { backgroundColor: colors.primary + '20' }]}>
+                  <Ionicons name="checkmark-circle-outline" size={22} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary }}>
+                    BVN verified — generate your first bank account
+                  </Text>
+                  <Text style={{ fontSize: 13, color: colors.textSecondary, marginTop: 4, lineHeight: 18 }}>
+                    Your BVN is verified. Create a permanent virtual account to start receiving bank transfers instantly.
+                  </Text>
+
+                  <TouchableOpacity
+                    onPress={addAnother}
+                    disabled={generating}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: colors.primary,
+                      borderRadius: 12,
+                      paddingVertical: 13,
+                      marginTop: 14,
+                    }}
+                  >
+                    {generating ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <>
+                        <Ionicons name="add-circle-outline" size={18} color="#fff" />
+                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14, marginLeft: 6 }}>
+                          Generate Permanent Account
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+
+                  <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 8 }}>
+                    You can also fund your wallet instantly with a one-time account below.
+                  </Text>
+                </View>
+              </View>
+            </View>
           ) : (
+            /* ── State 3: has accounts ── */
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 8 }}>
                 {staticAccounts.map((a, i) => {
