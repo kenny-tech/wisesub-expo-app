@@ -427,17 +427,6 @@ export default function Home({ navigation }: { navigation: any }) {
                   </TouchableOpacity>
                 </View>
 
-                {/* Bonus balance row (if any) */}
-                {hasCommission && (
-                  <View style={styles.commissionContainer}>
-                    <View style={styles.commissionRow}>
-                      <View style={styles.commissionIconContainer}><Ionicons name="gift" size={14} color="#10B981" /></View>
-                      <Text style={styles.commissionLabel}>You have bonus balance:</Text>
-                      <Text style={styles.commissionAmount}>₦{showBalance ? formatAmount(commissionBalance) : "••••••"}</Text>
-                    </View>
-                  </View>
-                )}
-
                 {/* ── Permanent account — INSIDE the wallet card ── */}
                 {hasPermanentAccount && (
                   <View style={styles.bankDetailsContainer}>
@@ -475,6 +464,18 @@ export default function Home({ navigation }: { navigation: any }) {
                     </View>
                   </View>
                 )}
+
+                {/* Bonus balance row (if any) */}
+                {hasCommission && (
+                  <View style={styles.commissionContainer}>
+                    <View style={styles.commissionRow}>
+                      <View style={styles.commissionIconContainer}><Ionicons name="gift" size={14} color="#10B981" /></View>
+                      <Text style={styles.commissionLabel}>You have bonus balance:</Text>
+                      <Text style={styles.commissionAmount}>₦{showBalance ? formatAmount(commissionBalance) : "••••••"}</Text>
+                    </View>
+                  </View>
+                )}
+
               </View>
             </View>
 
@@ -661,9 +662,8 @@ const makeStyles = (colors: any) => StyleSheet.create({
 
   // ── Permanent account block inside the wallet card ──
   bankDetailsContainer: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
+    marginTop: 5,
+    paddingTop: 10,
     borderTopColor: "rgba(255,255,255,0.2)",
   },
   bankDetailsRow: {

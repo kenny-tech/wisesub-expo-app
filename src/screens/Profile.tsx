@@ -158,7 +158,7 @@ export default function Profile({ navigation }: { navigation: any }) {
             >
               <View style={styles.levelPill}>
                 <Ionicons name="shield-checkmark" size={13} color="#fff" />
-                <Text style={styles.levelPillText}>Account Level {accountLevel}</Text>
+                <Text style={styles.levelPillText}>Account Level {user?.verification_level}</Text>
               </View>
 
               {isVerified ? (
