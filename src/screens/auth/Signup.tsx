@@ -100,7 +100,7 @@ const SignupScreen: React.FC = () => {
           <AuthHeader title="Create an Account" showBackButton onBackPress={() => navigation.goBack()} logo />
           <View style={styles.formContainer}>
             <FormInput placeholder="Enter your full name" value={formData.name} onChangeText={(t) => handleInputChange('name', t)} error={errors.name} autoCapitalize="words" showLabel={false} />
-            <FormInput placeholder="Enter your email" value={formData.email} onChangeText={(t) => handleInputChange('email', t)} error={errors.email} keyboardType="email-address" autoCapitalize="none" showLabel={false} />
+            <FormInput placeholder="Enter your email address" value={formData.email} onChangeText={(t) => handleInputChange('email', t)} error={errors.email} keyboardType="email-address" autoCapitalize="none" showLabel={false} />
             <FormInput placeholder="Enter your phone number" value={formData.phone} onChangeText={(t) => handleInputChange('phone', t)} error={errors.phone} keyboardType="phone-pad" showLabel={false} />
             <PasswordInput placeholder="Enter your password" value={formData.password} onChangeText={(t) => handleInputChange('password', t)} error={errors.password} showLabel={false} showPasswordHint />
             <PasswordInput placeholder="Confirm your password" value={formData.confirmPassword} onChangeText={(t) => handleInputChange('confirmPassword', t)} error={errors.confirmPassword} showLabel={false} isConfirmPassword passwordToMatch={formData.password} />

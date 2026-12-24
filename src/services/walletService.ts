@@ -261,6 +261,54 @@ class WalletService {
     }
   }
 
+  async getVerificationMethods() {
+    const res = await api.get(API_ENDPOINTS.VERIFICATION_METHODS);
+    return res.data.data;
+  }
+
+  async getStaticAccounts(): Promise<{
+    accounts: any[];
+    can_add_more: boolean;
+    requires_bvn: boolean;
+    bvn_verified: boolean;
+    next_provider?: string | null;
+  }> {
+    const res = await api.get(API_ENDPOINTS.VIRTUAL_ACCOUNTS);
+    return res.data.data;
+  }
+
+  async generateStaticAccounts(generateAll = false): Promise<{
+    accounts: any[];
+    added: any[];
+    can_add_more: boolean;
+    next_provider?: string | null;
+    bvn_verified?: boolean;
+  }> {
+    const res = await api.post(API_ENDPOINTS.VIRTUAL_ACCOUNTS, { type: 'static', all: generateAll });
+    return res.data.data;
+  }
+
+  async checkFundingAmount(amount: number): Promise<{
+    allowed: boolean;
+    reason: string | null;
+    max_allowed_now: number;
+    usage: any;
+  }> {
+    const res = await api.post(API_ENDPOINTS.WALLET_FUNDING_CHECK, { amount });
+    return res.data.data;
+  }
+
+  async generateDynamicAccounts(amount: number): Promise<{
+    accounts: any[];
+    remaining?: { daily: number | null; weekly: number | null; monthly: number | null };
+  }> {
+    const res = await api.post(API_ENDPOINTS.VIRTUAL_ACCOUNTS, { type: 'dynamic', amount });
+    return {
+      accounts: res.data.data.accounts || [],
+      remaining: res.data.data.remaining,
+    };
+  }
+
   // Paystack card payment
   async createPaystackCardPayment(
     data: PaystackCardPaymentRequest

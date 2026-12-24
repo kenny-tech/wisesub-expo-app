@@ -3,6 +3,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import React, { useEffect, useState } from 'react';
 import { RootStackParamList } from './types';
 
+import AccountVerification from '../screens/AccountVerification';
 import ForgotPassword from '../screens/auth/ForgotPassword';
 import ResetPassword from '../screens/auth/ResetPassword';
 import Signin from '../screens/auth/Signin';
@@ -21,11 +22,15 @@ import DeleteAccount from '../screens/DeleteAccount';
 import BankTransferDetails from '../screens/fund/BankTransferDetails';
 import FundAmount from '../screens/FundAmount';
 import Notification from '../screens/Notification';
+import OneTimeAccounts from '../screens/OneTimeAccounts';
 import ProfileInfo from '../screens/ProfileInfo';
 import Referral from '../screens/Referral';
 import Support from '../screens/Support';
 import TransactionDetail from '../screens/TransactionDetail';
+import VerifyBvn from '../screens/VerifyBvn';
+import VerifyNin from '../screens/VerifyNin';
 import Welcome from '../screens/Welcome';
+
 import TabNavigator from './TabNavigator';
 
 import { getOtpParams } from '../utils/otpStorage';
@@ -92,6 +97,10 @@ export default function RootNavigator() {
       <Stack.Screen name="ChangePin" component={ChangePin} />
       <Stack.Screen name="Education" component={Education} />
       <Stack.Screen name="WAECPurchase" component={WAECPurchase} />
+      <Stack.Screen name="AccountVerification" component={AccountVerification} options={{ headerShown: false }} />
+      <Stack.Screen name="VerifyBvn" component={VerifyBvn} options={{ headerShown: false }} />
+      <Stack.Screen name="VerifyNin" component={VerifyNin} options={{ headerShown: false }} />
+      <Stack.Screen name="OneTimeAccounts" component={OneTimeAccounts} options={{ headerShown: false }} />
       <Stack.Screen name="Tabs" component={TabNavigator} />
     </Stack.Navigator>
   );

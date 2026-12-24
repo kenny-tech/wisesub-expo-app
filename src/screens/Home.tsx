@@ -1,6 +1,7 @@
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
+import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
 import { Image } from "expo-image";
 import React, { useCallback, useEffect, useState } from "react";
@@ -40,12 +41,11 @@ const SERVICE_SIZE = (width - 40 - (SERVICE_COLS - 1) * 12) / SERVICE_COLS;
 type Service = {
   id: number;
   name: string;
-  icon: React.ReactNode; // base icon without color
+  icon: React.ReactNode;
   screen: string;
   comingSoon?: boolean;
 };
 
-// Remove hardcoded colors from servicesData – icons will get theme primary color dynamically
 const servicesData: Service[] = [
   { id: 1, name: "Data", icon: <Ionicons name="wifi" size={20} />, screen: "Data" },
   { id: 2, name: "Airtime", icon: <Ionicons name="call" size={20} />, screen: "Airtime" },
@@ -74,6 +74,7 @@ export default function Home({ navigation }: { navigation: any }) {
   const [showFundModal, setShowFundModal] = useState<boolean>(false);
   const [deviceId, setDeviceId] = useState<string>('');
   const [pushToken, setPushToken] = useState<string | null>(null);
+  const [permanentAccounts, setPermanentAccounts] = useState<any[]>([]);
 
   const { stats, fetchNotifications, markAllAsRead } = useNotifications();
   const { user } = useProfile();
@@ -87,7 +88,6 @@ export default function Home({ navigation }: { navigation: any }) {
 
   const dispatch = useAppDispatch();
 
-  // Get device ID and register for push notifications
   useEffect(() => {
     getDeviceId();
     setupPushNotifications();
@@ -120,15 +120,12 @@ export default function Home({ navigation }: { navigation: any }) {
     fetchNotifications();
   }, []);
 
-  // Check pin_set from user profile
   useEffect(() => {
-    // Show modal if pin_set is false OR undefined
     if (user && !user.pin_set) {
       setShowPinModal(true);
     }
   }, [user]);
 
-  // PIN setup handler
   const handleSetPin = async () => {
     setPinError(null);
 
@@ -144,9 +141,8 @@ export default function Home({ navigation }: { navigation: any }) {
     try {
       const result = await profileService.setPin(pin, confirmPin);
       if (result.success) {
-        // Update user in Redux and AsyncStorage
         const updatedUser = { ...user, pin_set: true };
-        dispatch(setUser(updatedUser)); // you need a setUser action
+        dispatch(setUser(updatedUser));
         await AsyncStorage.setItem(
           APP_CONSTANTS.STORAGE_KEYS.USER_DATA,
           JSON.stringify(updatedUser)
@@ -175,8 +171,6 @@ export default function Home({ navigation }: { navigation: any }) {
         };
         setWalletBalance(balances.wallet_balance);
         setCommissionBalance(balances.commission_balance);
-
-        // Store in AsyncStorage
         await AsyncStorage.setItem('@wisesub_balances', JSON.stringify(balances));
       } else {
         setWalletError(response.message || 'Failed to fetch balance');
@@ -217,6 +211,7 @@ export default function Home({ navigation }: { navigation: any }) {
   useFocusEffect(
     useCallback(() => {
       fetchAllData();
+      walletService.getStaticAccounts().then(res => setPermanentAccounts(res.accounts || [])).catch(() => { });
     }, [])
   );
 
@@ -235,11 +230,10 @@ export default function Home({ navigation }: { navigation: any }) {
     navigation.navigate('FundAmount', { method });
   };
 
-  // Theme‑aware service renderer
   const renderService = ({ item }: { item: Service }) => {
-    const iconColor = colors.primary;          // use theme primary color for icons
+    const iconColor = colors.primary;
     const themedIcon = React.cloneElement(item.icon as React.ReactElement, { color: iconColor });
-    const tint = `${colors.primary}20`;        // light background tint using theme primary
+    const tint = `${colors.primary}20`;
 
     return (
       <TouchableOpacity
@@ -260,7 +254,7 @@ export default function Home({ navigation }: { navigation: any }) {
           style={[
             styles.serviceName,
             item.comingSoon && styles.comingSoonServiceName,
-            { color: colors.textPrimary }      // theme‑aware text color
+            { color: colors.textPrimary }
           ]}
           numberOfLines={1}
         >
@@ -268,22 +262,6 @@ export default function Home({ navigation }: { navigation: any }) {
         </Text>
       </TouchableOpacity>
     );
-  };
-
-  const getTransactionIcon = (transaction: Transaction) => {
-    const isCredit = ['Fund Wallet', 'Commission', 'Referral Commission', 'Refund'].includes(transaction.name);
-    if (isCredit) {
-      return <View style={[styles.transactionIcon, styles.creditIcon]}><Ionicons name="arrow-down" size={20} color="#10B981" /></View>;
-    } else {
-      if (transaction.provider_logo) {
-        return (
-          <View style={[styles.transactionIcon, styles.debitIconBg]}>
-            <Image source={{ uri: transaction.provider_logo }} style={styles.transactionLogo} resizeMode="contain" />
-          </View>
-        );
-      }
-      return <View style={[styles.transactionIcon, styles.debitIconBg]}><Ionicons name="arrow-up" size={20} color="#EF4444" /></View>;
-    }
   };
 
   const getTransactionDescription = (transaction: Transaction) => {
@@ -312,7 +290,7 @@ export default function Home({ navigation }: { navigation: any }) {
     } else if (item.provider_logo && !isCredit) {
       iconElement = <View style={[styles.transactionIcon, styles.debitIconBg]}><Image source={{ uri: item.provider_logo }} style={styles.transactionLogo} contentFit="contain" /></View>;
     } else if (isCredit) {
-      iconElement = <View style={[styles.transactionIcon, styles.creditIcon]}><Ionicons name="arrow-down" size={24} color="#10B981" /></View>;
+      iconElement = <View style={[styles.transactionIcon, styles.creditIcon]}><Ionicons name="arrow-up" size={24} color="#10B981" /></View>;
     } else {
       iconElement = <View style={[styles.transactionIcon, styles.debitIconBg]}><Ionicons name="arrow-up" size={24} color="#EF4444" /></View>;
     }
@@ -365,6 +343,8 @@ export default function Home({ navigation }: { navigation: any }) {
   };
 
   const hasCommission = parseFloat(commissionBalance) > 0;
+  const primaryAccount = permanentAccounts[0];
+  const hasPermanentAccount = !!primaryAccount?.account_number;
 
   return (
     <View style={styles.screen}>
@@ -373,7 +353,7 @@ export default function Home({ navigation }: { navigation: any }) {
         backgroundColor={colors.background}
       />
 
-      {/* ── Fixed header (greeting + notifications) — does NOT scroll ── */}
+      {/* ── Fixed header ── */}
       <View style={styles.header}>
         <View>
           <Text style={[styles.greeting, { color: colors.textPrimary }]}>
@@ -420,6 +400,7 @@ export default function Home({ navigation }: { navigation: any }) {
           <>
             <View style={styles.walletContainer}>
               <View style={[styles.walletCard, { backgroundColor: colors.primary }]}>
+                {/* Balance row */}
                 <View style={styles.walletRow}>
                   <View>
                     <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -445,6 +426,46 @@ export default function Home({ navigation }: { navigation: any }) {
                     <Text style={styles.fundBtnText}>+ Top Up</Text>
                   </TouchableOpacity>
                 </View>
+
+                {/* ── Permanent account — INSIDE the wallet card ── */}
+                {hasPermanentAccount && (
+                  <View style={styles.bankDetailsContainer}>
+                    <View style={styles.bankDetailsRow}>
+                      <TouchableOpacity
+                        style={styles.bankDetailsLeft}
+                        onPress={() => Clipboard.setStringAsync(primaryAccount.account_number)}
+                      >
+                        {/* <Ionicons
+                          name="business-outline"
+                          size={14}
+                          color="rgba(255,255,255,0.9)"
+                        /> */}
+                        <Text
+                          style={styles.bankDetailsText}
+                          numberOfLines={2}
+                          ellipsizeMode="tail"
+                        >
+                          {primaryAccount.bank_name} • {primaryAccount.account_number}
+                        </Text>
+                        <Ionicons
+                          name="copy-outline"
+                          size={14}
+                          color="rgba(255,255,255,0.9)"
+                          style={{ marginLeft: 6 }}
+                        />
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={() => navigation.navigate('FundAmount', { method: 'bank' })}
+                        style={styles.bankDetailsMoreBtn}
+                      >
+                        <Text style={styles.bankDetailsMoreText}>›</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {/* Bonus balance row (if any) */}
                 {hasCommission && (
                   <View style={styles.commissionContainer}>
                     <View style={styles.commissionRow}>
@@ -454,6 +475,7 @@ export default function Home({ navigation }: { navigation: any }) {
                     </View>
                   </View>
                 )}
+
               </View>
             </View>
 
@@ -500,7 +522,7 @@ export default function Home({ navigation }: { navigation: any }) {
           transparent={true}
           animationType="fade"
           statusBarTranslucent={true}
-          onRequestClose={() => { }} // Prevent dismissal on Android back press
+          onRequestClose={() => { }}
         >
           <KeyboardAvoidingView
             style={styles.pinModalOverlay}
@@ -577,12 +599,10 @@ export default function Home({ navigation }: { navigation: any }) {
           </KeyboardAvoidingView>
         </Modal>
       )}
-
     </View>
   );
 }
 
-// FundWalletModal with theme
 function FundWalletModal({ isVisible, onClose, onSelectMethod, colors, modalStyles }: {
   isVisible: boolean; onClose: () => void; onSelectMethod: (method: 'bank' | 'card') => void;
   colors: any; modalStyles: any;
@@ -614,7 +634,6 @@ function FundWalletModal({ isVisible, onClose, onSelectMethod, colors, modalStyl
   );
 }
 
-// Styles
 const makeStyles = (colors: any) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, paddingTop: 15 },
   listContent: { paddingHorizontal: 20, paddingBottom: 40 },
@@ -640,6 +659,41 @@ const makeStyles = (colors: any) => StyleSheet.create({
   commissionIconContainer: { width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.2)", justifyContent: "center", alignItems: "center", marginRight: 8 },
   commissionLabel: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontFamily: "Poppins-Regular", marginRight: 6 },
   commissionAmount: { color: "#10B981", fontSize: 14, fontFamily: "Poppins-SemiBold", marginRight: 12 },
+
+  // ── Permanent account block inside the wallet card ──
+  bankDetailsContainer: {
+    marginTop: 5,
+    paddingTop: 10,
+    borderTopColor: "rgba(255,255,255,0.2)",
+  },
+  bankDetailsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  bankDetailsLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  bankDetailsText: {
+    color: "#fff",
+    fontSize: 12,
+    marginLeft: 6,
+    fontWeight: "600",
+  },
+  bankDetailsMoreBtn: {
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  bankDetailsMoreText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+
   section: { marginTop: 18, marginBottom: 18 },
   sectionTitle: { fontSize: 16, fontFamily: "Poppins-Medium", marginBottom: 12 },
   servicesGrid: { paddingBottom: 6 },
@@ -748,6 +802,8 @@ const makeStyles = (colors: any) => StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Poppins-SemiBold',
   },
+  permanentCard: { borderRadius: 16, padding: 16, borderWidth: 1 },
+  permanentRow: { flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: 10, marginTop: 8 },
 });
 
 const makeModalStyles = (colors: any) => StyleSheet.create({

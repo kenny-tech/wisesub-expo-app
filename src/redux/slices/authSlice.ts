@@ -13,6 +13,7 @@ export interface User {
   phone: string;
   pin_set?: boolean;
   email_verified_at?: string;
+  verification_level: string;
   created_at?: string;
   updated_at?: string;
 }

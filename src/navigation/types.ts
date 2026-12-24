@@ -56,5 +56,9 @@ export type RootStackParamList = {
     ChangePin: undefined;
     Education: undefined;
     WAECPurchase: undefined;
+    AccountVerification: undefined;
+    VerifyBvn: undefined;
+    VerifyNin: undefined;
+    OneTimeAccounts: undefined;
     Tabs: undefined;
 };
